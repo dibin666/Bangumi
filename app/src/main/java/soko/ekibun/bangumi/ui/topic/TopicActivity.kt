@@ -79,9 +79,12 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
      */
     fun processUrl(url: String) {
         WebActivity.parseUrlIntent(this, url, "")?.let {
-            if (it.hasExtra(EXTRA_TOPIC) && JsonUtil.toEntity<Topic>(
-                    it.getStringExtra(EXTRA_TOPIC) ?: ""
-                )?.id == topicPresenter.topic.id
+            val targetTopic = if (it.hasExtra(EXTRA_TOPIC)) JsonUtil.toEntity<Topic>(
+                it.getStringExtra(EXTRA_TOPIC) ?: ""
+            ) else null
+            if (targetTopic != null &&
+                targetTopic.id == topicPresenter.topic.id &&
+                targetTopic.model == topicPresenter.topic.model
             ) {
                 topicPresenter.topicView.scrollToPost(it.getIntExtra(EXTRA_POST, 0).toString(), true)
             } else startActivity(it)

@@ -151,6 +151,15 @@ class TimeLineAdapter(data: MutableList<TimeLine>? = null) :
         holder.itemView.item_action.text = HtmlUtil.html2span(item.t?.action ?: "")
         holder.itemView.item_action.movementMethod =
             if (holder.itemView.item_layout.isClickable) null else LinkMovementMethod.getInstance()
+        //subject Chinese name
+        val subjectNameCn = item.t?.subjectNameCn
+        holder.itemView.item_subject_cn.visibility = if (subjectNameCn.isNullOrEmpty()) View.GONE else View.VISIBLE
+        holder.itemView.item_subject_cn.text = subjectNameCn ?: ""
+        holder.itemView.item_subject_cn.setOnClickListener {
+            WebActivity.launchUrl(holder.itemView.context, item.t?.subjectUrl ?: return@setOnClickListener, "")
+        }
+        holder.itemView.item_subject_cn.isClickable =
+            !holder.itemView.item_layout.isClickable && !item.t?.subjectUrl.isNullOrEmpty()
         //del
         holder.itemView.item_del.visibility = if (item.t?.delUrl.isNullOrEmpty()) View.INVISIBLE else View.VISIBLE
         holder.itemView.item_del.setOnClickListener {
@@ -168,9 +177,19 @@ class TimeLineAdapter(data: MutableList<TimeLine>? = null) :
                     }
                 }.show()
         }
-        //collectStar
-        holder.itemView.item_rate.visibility = if (item.t?.collectStar == 0) View.GONE else View.VISIBLE
-        holder.itemView.item_rate.rating = (item.t?.collectStar ?: 0) * 0.5f
+        //collectStar & score
+        val star = item.t?.collectStar ?: 0
+        val rateScore = item.t?.rateScore ?: 0f
+        val hasRating = star > 0 || rateScore > 0f
+        holder.itemView.item_rate_label.visibility =
+            if (hasRating && item.t?.isUserRating == true) View.VISIBLE else View.GONE
+        holder.itemView.item_rate.visibility = if (hasRating) View.VISIBLE else View.GONE
+        holder.itemView.item_rate.rating = star * 0.5f
+        holder.itemView.item_rate_score.visibility = if (hasRating) View.VISIBLE else View.GONE
+        if (hasRating) {
+            val displayScore = if (rateScore > 0f) rateScore else star.toFloat()
+            holder.itemView.item_rate_score.text = String.format(java.util.Locale.US, "%.2f", displayScore)
+        }
         //content
         holder.itemView.item_content.visibility = if (item.t?.content.isNullOrEmpty()) View.GONE else View.VISIBLE
         holder.itemView.item_content.text = item.t?.content ?: ""

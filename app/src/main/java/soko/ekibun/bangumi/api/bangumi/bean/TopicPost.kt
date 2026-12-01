@@ -94,7 +94,8 @@ data class TopicPost(
         fun parse(it: Element): TopicPost? {
             val user = it.selectFirst(".inner a") ?: return null
             // <a href="javascript:void(0);" onclick="subReply('group', 380646, 2309023, 0, 428864, 650688, 0)" class="icon" title="回复">
-            val data = (it.selectFirst(".icon")?.attr("onclick") ?: "").split(",")
+            val replyIcon = it.selectFirst("a[onclick*=subReply]") ?: it.selectFirst(".icon")
+            val data = (replyIcon?.attr("onclick") ?: "").split(",")
             val relate = data.getOrNull(2)?.trim()?.toIntOrNull() ?: 0
             val post_id = it.attr("id")?.substringAfter("_")?.toIntOrNull() ?: 0
             val badge = it.selectFirst(".badgeState")?.text()

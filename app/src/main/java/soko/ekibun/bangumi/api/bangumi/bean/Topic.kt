@@ -132,10 +132,55 @@ data class Topic(
                     }
                 )
                 var beginString = ""
-                var isReplyBox = false;
                 var replyCount = -2
                 val posts = ConcurrentLinkedQueue<TopicPost>()
                 var finishFirst = false
+                var headerParsed = false
+
+                suspend fun parseHeader(str: String) {
+                    if (headerParsed) return
+                    val doc = Jsoup.parseBodyFragment(str)
+                    doc.outputSettings().prettyPrint(false)
+
+                    val title = doc.selectFirst(
+                        if (topic.model == "blog") ".header h1.title" else "#pageHeader h1"
+                    )?.ownText()
+                    if (title != null) {
+                        headerParsed = true
+                        topic.title = title
+
+                        topic.links = LinkedHashMap<String, String>().let { links ->
+                            doc.select("#pageHeader a")?.filter { !it.text().isNullOrEmpty() }?.forEach {
+                                links[it.text()] = Bangumi.parseUrl(it.attr("href") ?: "")
+                            }
+                            links
+                        }
+
+                        val image = Bangumi.parseImageUrl(
+                            doc.selectFirst(
+                                if (topic.model == "blog") ".author img.avatar" else "#pageHeader img"
+                            )
+                        )
+                        topic.image = image
+                        if (topic.model == "blog") {
+                            val userInfo = doc.selectFirst(".author .title a.avatar")
+                            val userName = UserInfo.getUserName(userInfo?.attr("href")) ?: ""
+                            topic.blog = TopicPost(
+                                topic.id.toString(), "",
+                                pst_uid = userName,
+                                username = userName,
+                                nickname = userInfo?.text() ?: "",
+                                avatar = image,
+                                pst_content = doc.selectFirst("#entry_content")?.html() ?: "",
+                                dateline = doc.selectFirst(".header .time")?.text() ?: "",
+                                model = "blog",
+                                likeType = doc.selectFirst("a.like_dropdown")?.attr("data-like-type")?.toIntOrNull() ?: 0
+                            )
+                        }
+                        withContext(Dispatchers.Main) { onHeader() }
+                    }
+                }
+
                 val endString = ApiHelper.parseSaxAsync(rsp, { tag, attrs ->
                     when {
                         attrs.contains("row_reply") || attrs.contains("postTopic") -> {
@@ -146,52 +191,15 @@ data class Topic(
                         }
                         attrs.contains("reply_wrapper") -> {
                             replyCount++
-                            isReplyBox = true
                             replyCount to ApiHelper.SaxEventType.BEGIN
                         }
                         else -> null to ApiHelper.SaxEventType.NOTHING
                     }
                 }) { tag, str ->
                     if (tag is Int && tag < 0) {
-                        val doc = Jsoup.parseBodyFragment(str)
-                        doc.outputSettings().prettyPrint(false)
-
-                        val title = doc.selectFirst(
-                            if(topic.model == "blog") ".header h1.title" else "#pageHeader h1"
-                        )?.ownText()
-                        if (title != null) {
-                            topic.title = title
-
-                            topic.links = LinkedHashMap<String, String>().let { links ->
-                                doc.select("#pageHeader a")?.filter { !it.text().isNullOrEmpty() }?.forEach {
-                                    links[it.text()] = Bangumi.parseUrl(it.attr("href") ?: "")
-                                }
-                                links
-                            }
-
-                            val image = Bangumi.parseImageUrl(doc.selectFirst(
-                                if(topic.model == "blog") ".author img.avatar" else "#pageHeader img"
-                            ))
-                            topic.image = image
-                            if (topic.model == "blog") {
-                                val userInfo = doc.selectFirst(".author .title a.avatar")
-                                val userName = UserInfo.getUserName(userInfo?.attr("href")) ?: ""
-                                topic.blog = TopicPost(
-                                    topic.id.toString(), "",
-                                    pst_uid = userName,
-                                    username = userName,
-                                    nickname = userInfo?.text() ?: "",
-                                    avatar = image,
-                                    pst_content = doc.selectFirst("#entry_content")?.html() ?: "",
-                                    dateline = doc.selectFirst(".header .time")?.text() ?: "",
-                                    model = "blog",
-                                    likeType = doc.selectFirst("a.like_dropdown").attr("data-like-type")?.toIntOrNull()?: 0
-                                )
-                            }
-                            withContext(Dispatchers.Main) { onHeader() }
-                        }
+                        parseHeader(str)
                     } else {
-                        if(beginString == "" && isReplyBox) {
+                        if (str.contains("reply_wrapper") || str.contains("ReplyForm")) {
                             beginString = str
                         }
                         val post = parsePost(str)
@@ -201,6 +209,7 @@ data class Topic(
                         if (tag == 0) finishFirst = true
                     }
                 }
+                if (!headerParsed) parseHeader(endString)
                 val post = parsePost(endString)
                 posts.addAll(post)
 
@@ -213,25 +222,29 @@ data class Topic(
                 }
                 topic.replies = posts.sortedBy { it.floor }
 
-                try{
+                try {
                     val script = doc.select("script").firstOrNull {
-                        it.html().contains(" data_likes_list ")
-                    }?.html() ?: "{}"
-                    val data_likes_list = script.substring(script.indexOf("{"), script.lastIndexOf("}")+1)
-                    Log.d("LIKES", data_likes_list)
-                    val entities = JsonUtil.toEntity<Map<String, JsonElement>>(data_likes_list)
-                    (topic.replies + topic.blog).forEach { reply ->
-                        val obj = entities?.get(reply?.pst_id)?: return@forEach
-                        val list = if(obj.isJsonArray) {
-                            JsonUtil.toEntity<List<TopicPost.Like>>(obj)
-                        } else {
-                            JsonUtil.toEntity<Map<String, TopicPost.Like>>(obj)?.values?.toList()
+                        it.html().contains("data_likes_list")
+                    }?.html() ?: ""
+                    val data_likes_list = Regex("""data_likes_list\s*=\s*(\{[^\n\r]*\})\s*;?""")
+                        .find(script)?.groupValues?.getOrNull(1)
+                    if (!data_likes_list.isNullOrEmpty()) {
+                        Log.d("LIKES", data_likes_list)
+                        val entities = JsonUtil.toEntity<Map<String, JsonElement>>(data_likes_list)
+                        (topic.replies + topic.replies.flatMap { it.children } + topic.blog).forEach { reply ->
+                            val obj = entities?.get(reply?.pst_id) ?: return@forEach
+                            val list = if (obj.isJsonArray) {
+                                JsonUtil.toEntity<List<TopicPost.Like>>(obj)
+                            } else {
+                                JsonUtil.toEntity<Map<String, TopicPost.Like>>(obj)?.values?.toList()
+                            }
+                            reply?.likes = list
                         }
-                        reply?.likes = list
                     }
                 } catch (e: Throwable) {
-                    Log.d("ERR",e.toString())
+                    Log.d("ERR", e.toString())
                 }
+                Unit
             }
         }
 

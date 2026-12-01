@@ -92,6 +92,10 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             item_swipe.isRefreshing = newProgress < 100
         }
 
+        webview.onNavigationStateChanged = {
+            updateBackCallback()
+        }
+
         if (!isAuth) {
             title = ""
             webview.loadUrl(openUrl)
@@ -107,7 +111,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 if (title != null) this@WebActivity.title = title
             }
             webview.shouldOverrideUrlLoading = { view: WebView, url: String ->
-                if (jumpUrl(this, url, "")?.let { startActivity(it) } != null) {
+                if (jumpUrl(this, url, openUrl)?.let { startActivity(it) } != null) {
                     true
                 } else if (!url.startsWith("http") || !isBgmPage(url)) {
                     try {
@@ -130,6 +134,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 null
             }
         } else {
+            setResult(Activity.RESULT_CANCELED, null)
             title = getString(R.string.login)
             val authUrl = "${Bangumi.SERVER}/login"
             val acceptList = arrayOf(authUrl, "${Bangumi.SERVER}/FollowTheRabbit", "${Bangumi.SERVER}/signup")
@@ -174,17 +179,26 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
         return true
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    override fun shouldInterceptBack(): Boolean {
         val view = curWebView
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            when {
-                view.canGoBack() -> view.goBack()
-                view.parentWebView != null -> view.close()
-                else -> {
-                    if (isAuth) setResult(Activity.RESULT_CANCELED, null)
-                    finish()
-                }
+        return view.canGoBack() || view.parentWebView != null
+    }
+
+    override fun handleBackInvoked() {
+        val view = curWebView
+        when {
+            view.canGoBack() -> view.goBack()
+            view.parentWebView != null -> view.close()
+            else -> {
+                if (isAuth) setResult(Activity.RESULT_CANCELED, null)
+                finish()
             }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            handleBackInvoked()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -299,17 +313,31 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             return false
         }
 
-        private fun getRakuen(page: String?): String? {
+        internal fun getRakuen(page: String?): String? {
             val url = page?.split("#")?.get(0) ?: return page
-            var regex = Regex("""/m/topic/([^/]*)/([0-9]*)$""")
-            var model = regex.find(url)?.groupValues?.get(1) ?: ""
-            var id = regex.find(url)?.groupValues?.get(2)?.toIntOrNull()
-            if (id != null) return "${Bangumi.SERVER}/rakuen/topic/$model/$id"
+            val cleanUrl = url.split("?")[0].trimEnd('/')
+            var regex = Regex("""/m/topic/([^/]+)/([0-9]+)$""")
+            var match = regex.find(cleanUrl)
+            if (match != null) {
+                val model = match.groupValues[1]
+                val id = match.groupValues[2].toIntOrNull()
+                if (id != null) return "${Bangumi.SERVER}/rakuen/topic/$model/$id"
+            }
 
-            regex = Regex("""/([^/]*)/topic/([0-9]*)$""")
-            model = regex.find(url)?.groupValues?.get(1) ?: ""
-            id = regex.find(url)?.groupValues?.get(2)?.toIntOrNull()
-            if (id != null) return "${Bangumi.SERVER}/rakuen/topic/$model/$id"
+            regex = Regex("""/([^/]+)/topic/([0-9]+)$""")
+            match = regex.find(cleanUrl)
+            if (match != null) {
+                val model = match.groupValues[1]
+                val id = match.groupValues[2].toIntOrNull()
+                if (id != null) return "${Bangumi.SERVER}/rakuen/topic/$model/$id"
+            }
+
+            regex = Regex("""^https?://[^/]+/(?:subject/)?ep/([0-9]+)$""")
+            match = regex.find(cleanUrl)
+            if (match != null) {
+                val id = match.groupValues[1].toIntOrNull()
+                if (id != null) return "${Bangumi.SERVER}/rakuen/topic/ep/$id"
+            }
 
             return url
         }

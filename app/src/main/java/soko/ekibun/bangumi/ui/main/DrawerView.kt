@@ -123,5 +123,6 @@ class DrawerView(private val context: MainActivity, onLogout: () -> Unit) {
         context.invalidateOptionsMenu()
         context.setTitle(fragment.titleRes)
         context.nav_view.setCheckedItem(id)
+        context.updateBackCallback()
     }
 }

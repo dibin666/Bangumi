@@ -70,11 +70,14 @@ class EpisodeDialog : BaseDialog(R.layout.base_dialog) {
 
     @SuppressLint("SetTextI18n")
     override fun onViewCreated(view: View) {
-        view.dialog_title.setOnClickListener {
-            WebActivity.launchUrl(view.context, "${Bangumi.SERVER}/m/topic/ep/${episode?.id}", "")
+        val openEpisodeTopic = View.OnClickListener {
+            val epId = episode?.id ?: return@OnClickListener
+            WebActivity.launchUrl(view.context, "${Bangumi.SERVER}/m/topic/ep/$epId", "")
         }
+        view.dialog_title.setOnClickListener(openEpisodeTopic)
         LayoutInflater.from(view.context).inflate(R.layout.dialog_epsode, view.layout_content)
         val episode = episode ?: return
+        view.item_episode_desc.setOnClickListener(openEpisodeTopic)
         view.item_episode_desc.text = (if (episode.name_cn.isNullOrEmpty()) "" else episode.name + "\n") +
                 (if (episode.airdate.isNullOrEmpty()) "" else view.context.getString(
                     R.string.phrase_air_date,

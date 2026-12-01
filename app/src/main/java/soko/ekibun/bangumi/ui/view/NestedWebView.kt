@@ -31,6 +31,7 @@ class NestedWebView @JvmOverloads constructor(
     var shouldOverrideUrlLoading = { _: WebView, _: String -> false }
     var shouldInterceptRequest: (WebView, String) -> WebResourceResponse? = { _, _ -> null }
     var onReceivedTitle = { _: WebView?, _: String? -> }
+    var onNavigationStateChanged = { }
 
     var onShowFileChooser = { _: ValueCallback<Array<Uri>>?, _: WebChromeClient.FileChooserParams? -> false }
 
@@ -84,6 +85,7 @@ class NestedWebView @JvmOverloads constructor(
         parent.addView(parentWebView, layoutParams)
         parentWebView.childWebView = null
         parentWebView.onReceivedTitle(parentWebView, parentWebView.title)
+        parentWebView.onNavigationStateChanged()
 
         removeAllViews()
         destroy()
@@ -113,6 +115,7 @@ class NestedWebView @JvmOverloads constructor(
                 newView.onProgressChanged = webview.onProgressChanged
                 newView.onShowFileChooser = webview.onShowFileChooser
                 newView.onReceivedTitle = webview.onReceivedTitle
+                newView.onNavigationStateChanged = webview.onNavigationStateChanged
                 newView.parentWebView = webview
                 webview.childWebView = newView
                 newView.shouldOverrideUrlLoading = { _, req: String ->
@@ -129,6 +132,7 @@ class NestedWebView @JvmOverloads constructor(
                 val transport = resultMsg.obj as WebViewTransport
                 transport.webView = newView
                 resultMsg.sendToTarget()
+                webview.onNavigationStateChanged()
                 return true
             }
 
@@ -187,9 +191,20 @@ class NestedWebView @JvmOverloads constructor(
                 updateViewPort(view)
             }
 
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                (view as? NestedWebView)?.onNavigationStateChanged?.invoke()
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                (view as? NestedWebView)?.onNavigationStateChanged?.invoke()
+            }
+
             override fun onPageCommitVisible(view: WebView, url: String?) {
                 super.onPageCommitVisible(view, url)
                 updateViewPort(view)
+                (view as? NestedWebView)?.onNavigationStateChanged?.invoke()
             }
         }
     }

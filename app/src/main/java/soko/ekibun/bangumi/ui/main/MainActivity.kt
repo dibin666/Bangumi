@@ -4,11 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.MenuItemCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import kotlinx.android.synthetic.main.activity_main.*
 import soko.ekibun.bangumi.App
 import soko.ekibun.bangumi.BuildConfig
 import soko.ekibun.bangumi.R
@@ -26,6 +31,12 @@ import soko.ekibun.bangumi.util.AppUtil
  */
 class MainActivity : BaseActivity(R.layout.activity_main) {
     val mainPresenter by lazy { MainPresenter(this) }
+    private val exitHandler = Handler(Looper.getMainLooper())
+    private var pendingExit = false
+    private val resetExitRunnable = Runnable {
+        pendingExit = false
+        updateBackCallback()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +45,26 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
             AppUtil.checkUpdate(this)
 
         mainPresenter.updateConfiguration()
+        drawer_layout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) {
+                cancelPendingExit()
+            }
+
+            override fun onDrawerClosed(drawerView: View) {
+                updateBackCallback()
+            }
+        })
+    }
+
+    private fun cancelPendingExit() {
+        exitHandler.removeCallbacks(resetExitRunnable)
+        pendingExit = false
+        updateBackCallback()
+    }
+
+    override fun onDestroy() {
+        exitHandler.removeCallbacks(resetExitRunnable)
+        super.onDestroy()
     }
 
     var notifyMenu: NotifyActionProvider? = null
@@ -46,7 +77,7 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
         notifyMenu?.onClick = {
             val inbox = mainPresenter.notify?.first ?: 0
             val notify = mainPresenter.notify?.second ?: 0
-            val popup = PopupMenu(this, menuItem.actionView)
+            val popup = PopupMenu(this, menuItem.actionView ?: toolbar)
             popup.menuInflater.inflate(R.menu.list_notify, popup.menu)
             popup.menu.findItem(R.id.notify_type_inbox)?.title =
                 "${getString(R.string.notify_inbox)}${if (inbox != 0) " (+$inbox)" else ""}"
@@ -71,6 +102,26 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
         }
         mainPresenter.drawerView.current()?.onCreateOptionsMenu(menu)
         return true
+    }
+
+    override fun shouldInterceptBack(): Boolean {
+        return !pendingExit || mainPresenter.canProcessBack()
+    }
+
+    override fun handleBackInvoked() {
+        if (mainPresenter.processBack()) {
+            cancelPendingExit()
+            return
+        }
+        if (!pendingExit) {
+            Toast.makeText(applicationContext, R.string.hint_back_to_close, Toast.LENGTH_SHORT).show()
+            pendingExit = true
+            exitHandler.removeCallbacks(resetExitRunnable)
+            exitHandler.postDelayed(resetExitRunnable, 2000)
+            updateBackCallback()
+        } else {
+            finish()
+        }
     }
 
     init {

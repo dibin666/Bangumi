@@ -80,9 +80,14 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
         supportFragmentManager.addOnBackStackChangedListener {
             if (supportFragmentManager.backStackEntryCount == 0)
                 setTitle(R.string.settings)
+            updateBackCallback()
         }
         supportFragmentManager.beginTransaction().replace(R.id.layout_content, SettingsFragment()).commit()
         intent?.getStringExtra("pref_screen_key")?.let { openPreferenceStartScreen(it) }
+    }
+
+    override fun shouldInterceptBack(): Boolean {
+        return supportFragmentManager.backStackEntryCount > 0
     }
 
     init {

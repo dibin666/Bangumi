@@ -2,11 +2,14 @@ package soko.ekibun.bangumi.ui.view
 
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MenuItem
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.*
@@ -52,6 +55,11 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
         }
 
         PluginsModel.setUpPlugins(this)
+    }
+
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        updateBackCallback()
     }
 
     private val jobCollection = ConcurrentHashMap<String, Job>()
@@ -101,6 +109,7 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
 
     var onDestroyListener = {}
     override fun onDestroy() {
+        unregisterBackCallback()
         super.onDestroy()
         cancel()
         Log.v("destroy", "${this.javaClass}")
@@ -117,6 +126,7 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
     var onResumeListener = {}
     override fun onResume() {
         super.onResume()
+        updateBackCallback()
         onResumeListener()
     }
 
@@ -133,6 +143,49 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
     }
 
     var onBackListener = { false }
+
+    /**
+     * 当前是否需要拦截系统返回手势（用于 Android 13+ 原生预测返回手势）。
+     * 返回 false 时不注册回调，交由系统执行原生预测返回动画。
+     */
+    open fun shouldInterceptBack(): Boolean = false
+
+    /**
+     * Android 13+ 拦截系统返回手势时的处理逻辑。
+     */
+    open fun handleBackInvoked() {
+        if (!onBackListener()) finish()
+    }
+
+    private var backInvokedCallback: Any? = null
+    private var isBackInvokedRegistered = false
+
+    fun updateBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isDestroyed) return
+        val shouldIntercept = !isFinishing && shouldInterceptBack()
+        if (shouldIntercept && !isBackInvokedRegistered) {
+            val callback = (backInvokedCallback as? OnBackInvokedCallback) ?: OnBackInvokedCallback {
+                handleBackInvoked()
+                updateBackCallback()
+            }.also { backInvokedCallback = it }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback
+            )
+            isBackInvokedRegistered = true
+        } else if (!shouldIntercept && isBackInvokedRegistered) {
+            unregisterBackCallback()
+        }
+    }
+
+    private fun unregisterBackCallback() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !isBackInvokedRegistered) return
+        (backInvokedCallback as? OnBackInvokedCallback)?.let {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+        }
+        isBackInvokedRegistered = false
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {

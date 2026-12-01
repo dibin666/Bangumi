@@ -28,5 +28,9 @@ abstract class DrawerFragment(@LayoutRes private val resId: Int): androidx.fragm
         return false
     }
 
+    open fun canProcessBack(): Boolean {
+        return false
+    }
+
     open fun onCreateOptionsMenu(menu: Menu) {}
 }

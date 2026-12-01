@@ -20,7 +20,7 @@ android {
         exclude "lib/*/librsjni_androidx.so"
     }
 
-    compileSdkVersion 30
+    compileSdkVersion 34
     buildToolsVersion '30.0.3'
     defaultConfig {
         applicationId "soko.ekibun.bangumi"
@@ -37,14 +37,16 @@ android {
             }
         }
     }
-    ndkVersion ="22.1.7171670"
 
     signingConfigs {
         debug {
-            keyAlias 'ekibun'
-            keyPassword 'ekibun'
-            storeFile file('D:/OneDrive/ekibun.jks')
-            storePassword 'ekibun'
+            def debugKeystore = new File('D:/OneDrive/ekibun.jks')
+            if (debugKeystore.exists()) {
+                keyAlias 'ekibun'
+                keyPassword 'ekibun'
+                storeFile debugKeystore
+                storePassword 'ekibun'
+            }
         }
     }
 

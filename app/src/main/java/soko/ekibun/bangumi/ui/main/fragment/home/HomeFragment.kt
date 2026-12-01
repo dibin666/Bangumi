@@ -52,6 +52,7 @@ class HomeFragment: DrawerFragment(R.layout.content_home) {
         childFragmentManager.beginTransaction()
             .replace(R.id.frame_pager, fragment, fragment.javaClass.name).commit()
         activity?.invalidateOptionsMenu()
+        (activity as? soko.ekibun.bangumi.ui.view.BaseActivity)?.updateBackCallback()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -64,9 +65,13 @@ class HomeFragment: DrawerFragment(R.layout.content_home) {
     }
 
     override fun processBack(): Boolean {
-        if (frame_pager == null || frame_tabs?.selectedItemId == R.id.item_collect) return false
+        if (!canProcessBack()) return false
         frame_tabs?.selectedItemId = R.id.item_collect
         return true
+    }
+
+    override fun canProcessBack(): Boolean {
+        return frame_pager != null && frame_tabs?.selectedItemId != R.id.item_collect
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

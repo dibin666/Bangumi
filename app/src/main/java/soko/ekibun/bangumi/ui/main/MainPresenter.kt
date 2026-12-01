@@ -71,6 +71,12 @@ class MainPresenter(private val context: MainActivity) {
         return false
     }
 
+    fun canProcessBack(): Boolean {
+        return context.drawer_layout.isDrawerOpen(GravityCompat.START)
+            || drawerView.current()?.canProcessBack() == true
+            || drawerView.checkedId != R.id.nav_home
+    }
+
     var lastUser: UserInfo? = UserInfo(username = "/")
     private fun updateUser(user: UserInfo?) {
         Log.v("updateUser", "${lastUser?.username}->${user?.username}")

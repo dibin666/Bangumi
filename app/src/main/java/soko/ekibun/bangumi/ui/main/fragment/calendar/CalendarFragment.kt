@@ -35,9 +35,13 @@ class CalendarFragment: DrawerFragment(R.layout.content_calendar) {
     }
 
     override fun processBack(): Boolean {
-        if (item_pager == null || item_pager?.currentItem == 7) return false
+        if (!canProcessBack()) return false
         item_pager?.currentItem = 7
         return true
+    }
+
+    override fun canProcessBack(): Boolean {
+        return item_pager != null && item_pager?.currentItem != 7
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

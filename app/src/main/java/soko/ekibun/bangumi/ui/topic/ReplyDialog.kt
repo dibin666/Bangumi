@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.os.Build
 import android.provider.OpenableColumns
 import android.text.Spanned
 import android.view.KeyEvent
@@ -16,6 +17,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.forEach
 import androidx.fragment.app.FragmentManager
@@ -233,6 +236,43 @@ class ReplyDialog : BaseDialog(R.layout.dialog_reply) {
             dismiss()
         }
 
+        var emojiBackCallback: Any? = null
+        var isEmojiBackRegistered = false
+        val syncEmojiBackCallback = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val dispatcher = dialog?.onBackInvokedDispatcher
+                if (dispatcher != null) {
+                    val shouldIntercept = view.item_btn_emoji.isSelected
+                    if (shouldIntercept && !isEmojiBackRegistered) {
+                        val cb = (emojiBackCallback as? OnBackInvokedCallback) ?: OnBackInvokedCallback {
+                            view.item_btn_emoji.isSelected = false
+                            view.item_emoji_list.visibility = View.GONE
+                            (view.item_lock.layoutParams as? LinearLayout.LayoutParams)?.weight = 1f
+                            (emojiBackCallback as? OnBackInvokedCallback)?.let {
+                                dialog?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(it)
+                            }
+                            isEmojiBackRegistered = false
+                        }.also { emojiBackCallback = it }
+                        dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+                        isEmojiBackRegistered = true
+                    } else if (!shouldIntercept && isEmojiBackRegistered) {
+                        (emojiBackCallback as? OnBackInvokedCallback)?.let {
+                            dispatcher.unregisterOnBackInvokedCallback(it)
+                        }
+                        isEmojiBackRegistered = false
+                    }
+                }
+            }
+        }
+        onDismissEmojiBack = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isEmojiBackRegistered) {
+                (emojiBackCallback as? OnBackInvokedCallback)?.let {
+                    dialog?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(it)
+                }
+                isEmojiBackRegistered = false
+            }
+        }
+
         view.setOnApplyWindowInsetsListener { _, insets ->
             view.setPadding(0, insets.systemWindowInsetTop, 0, 0)
             insetsBottom = insets.systemWindowInsetBottom
@@ -240,6 +280,7 @@ class ReplyDialog : BaseDialog(R.layout.dialog_reply) {
             if (insetsBottom > 200) {
                 view.item_btn_emoji.isSelected = false
             }
+            syncEmojiBackCallback()
             insets
         }
 
@@ -257,6 +298,7 @@ class ReplyDialog : BaseDialog(R.layout.dialog_reply) {
                 inputMethodManager.showSoftInput(view.item_input, 0)
             }
             updateEmojiList()
+            syncEmojiBackCallback()
             if (view.item_emoji_list.visibility == View.GONE && insetsBottom < 200) {
                 val layoutParams = view.item_lock.layoutParams as LinearLayout.LayoutParams
                 layoutParams.height = view.item_lock.height
@@ -268,6 +310,7 @@ class ReplyDialog : BaseDialog(R.layout.dialog_reply) {
             if (keyEvent.action == KeyEvent.ACTION_UP && keyCode == KeyEvent.KEYCODE_BACK && view.item_btn_emoji.isSelected) {
                 view.item_btn_emoji.isSelected = false
                 updateEmojiList()
+                syncEmojiBackCallback()
                 true
             } else false
         }
@@ -285,7 +328,10 @@ class ReplyDialog : BaseDialog(R.layout.dialog_reply) {
         }
     }
 
+    private var onDismissEmojiBack: () -> Unit = {}
+
     override fun onDismiss(dialog: DialogInterface) {
+        onDismissEmojiBack()
         super.onDismiss(dialog)
         callback(
             contentView?.item_input?.editableText?.let { HtmlUtil.span2bbcode(it) },

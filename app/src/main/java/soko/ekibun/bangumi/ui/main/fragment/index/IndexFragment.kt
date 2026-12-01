@@ -41,10 +41,13 @@ class IndexFragment: DrawerFragment(R.layout.content_index){
     }
 
     override fun processBack(): Boolean {
-        val index = getNowIndex()
-        if (item_pager == null || item_pager?.currentItem == index) return false
-        item_pager?.currentItem = index
+        if (!canProcessBack()) return false
+        item_pager?.currentItem = getNowIndex()
         return true
+    }
+
+    override fun canProcessBack(): Boolean {
+        return item_pager != null && item_pager?.currentItem != getNowIndex()
     }
 
     private fun getNowIndex(): Int {
