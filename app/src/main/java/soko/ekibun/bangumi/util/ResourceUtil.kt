@@ -77,6 +77,11 @@ object ResourceUtil{
         return ContextCompat.getColor(context, colorRes)
     }
 
+    @DrawableRes
+    fun resolveDrawableRes(context: Context, @AttrRes attrRes: Int): Int {
+        return resolveThemeAttr(context, attrRes).resourceId
+    }
+
     private fun resolveThemeAttr(context: Context, @AttrRes attrRes: Int): TypedValue {
         val theme = context.theme
         val typedValue = TypedValue()

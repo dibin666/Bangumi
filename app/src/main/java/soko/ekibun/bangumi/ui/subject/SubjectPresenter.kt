@@ -83,7 +83,7 @@ class SubjectPresenter(private val context: SubjectActivity, var subject: Subjec
         }
 
         subjectView.detail.character_detail.setOnClickListener {
-            WebActivity.startActivity(context, "${subject.url}/characters")
+            WebActivity.launchUrl(context, "${subject.url}/characters", "")
         }
 
         subjectView.detail.item_progress_edit.setOnClickListener {
@@ -105,11 +105,11 @@ class SubjectPresenter(private val context: SubjectActivity, var subject: Subjec
         }
 
         subjectView.detail.topic_detail.setOnClickListener {
-            WebActivity.startActivity(context, "${subject.url}/board")
+            WebActivity.launchUrl(context, "${subject.url}/board", "")
         }
 
         subjectView.detail.blog_detail.setOnClickListener {
-            WebActivity.startActivity(context, "${subject.url}/reviews")
+            WebActivity.launchUrl(context, "${subject.url}/reviews", "")
         }
 
         subjectView.episodeAdapter.setOnItemLongClickListener { _, _, position ->
@@ -146,7 +146,7 @@ class SubjectPresenter(private val context: SubjectActivity, var subject: Subjec
         }
 
         subjectView.commentAdapter.setOnItemClickListener { _, _, position ->
-            WebActivity.startActivity(context, subjectView.commentAdapter.data[position].user?.url)
+            WebActivity.launchUrl(context, subjectView.commentAdapter.data[position].user?.url, "")
         }
 
         subjectView.seasonAdapter.setOnItemClickListener { _, _, position ->

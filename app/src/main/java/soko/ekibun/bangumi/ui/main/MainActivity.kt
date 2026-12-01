@@ -3,6 +3,7 @@ package soko.ekibun.bangumi.ui.main
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,7 +11,12 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
+import android.window.OnBackInvokedCallback
+import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.GravityCompat
 import androidx.core.view.MenuItemCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import kotlinx.android.synthetic.main.activity_main.*
@@ -47,19 +53,26 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
         mainPresenter.updateConfiguration()
         drawer_layout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerOpened(drawerView: View) {
+                nav_view.translationX = 0f
                 cancelPendingExit()
             }
 
             override fun onDrawerClosed(drawerView: View) {
+                nav_view.translationX = 0f
                 updateBackCallback()
             }
         })
     }
 
-    private fun cancelPendingExit() {
+    fun cancelPendingExit() {
         exitHandler.removeCallbacks(resetExitRunnable)
         pendingExit = false
         updateBackCallback()
+    }
+
+    override fun onPause() {
+        cancelPendingExit()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -88,12 +101,12 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
                     R.id.notify_type_inbox -> {
                         mainPresenter.notify = Pair(0, mainPresenter.notify?.second ?: 0)
                         notifyMenu?.badge = mainPresenter.notify?.let { it.first + it.second } ?: 0
-                        WebActivity.startActivity(this, "${Bangumi.SERVER}/pm")
+                        WebActivity.launchUrl(this, "${Bangumi.SERVER}/pm", "")
                     }
                     R.id.notify_type_notify -> {
                         mainPresenter.notify = Pair(mainPresenter.notify?.first ?: 0, 0)
                         notifyMenu?.badge = mainPresenter.notify?.let { it.first + it.second } ?: 0
-                        WebActivity.startActivity(this, "${Bangumi.SERVER}/notify" + if (notify == 0) "/all" else "")
+                        WebActivity.launchUrl(this, "${Bangumi.SERVER}/notify" + if (notify == 0) "/all" else "", "")
                     }
                 }
                 true
@@ -106,6 +119,47 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
 
     override fun shouldInterceptBack(): Boolean {
         return !pendingExit || mainPresenter.canProcessBack()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun createBackInvokedCallback(): OnBackInvokedCallback {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return object : OnBackAnimationCallback {
+                private var previewingDrawer = false
+
+                override fun onBackStarted(backEvent: BackEvent) {
+                    previewingDrawer = drawer_layout.isDrawerOpen(GravityCompat.START) &&
+                        nav_view.parent == drawer_layout
+                    if (previewingDrawer) {
+                        nav_view.animate().cancel()
+                    }
+                }
+
+                override fun onBackProgressed(backEvent: BackEvent) {
+                    if (previewingDrawer && drawer_layout.isDrawerOpen(GravityCompat.START)) {
+                        val progress = backEvent.progress.coerceIn(0f, 1f)
+                        nav_view.translationX = -nav_view.width * 0.25f * progress
+                    }
+                }
+
+                override fun onBackCancelled() {
+                    if (previewingDrawer) {
+                        nav_view.animate().translationX(0f).setDuration(150L).start()
+                    }
+                    previewingDrawer = false
+                }
+
+                override fun onBackInvoked() {
+                    if (previewingDrawer) {
+                        nav_view.translationX = 0f
+                    }
+                    previewingDrawer = false
+                    handleBackInvoked()
+                    updateBackCallback()
+                }
+            }
+        }
+        return super.createBackInvokedCallback()
     }
 
     override fun handleBackInvoked() {

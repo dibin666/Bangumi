@@ -45,12 +45,28 @@ object Bangumi {
             when {
                 cover?.hasAttr("src") == true -> cover.attr("src") ?: ""
                 cover?.hasAttr("data-cfsrc") == true -> cover.attr("data-cfsrc") ?: ""
-                else -> Regex("""background-image:url\('([^']*)'\)""").find(
+                else -> Regex("""background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)""").find(
                     cover?.attr("style") ?: ""
                 )?.groupValues?.get(1)
                     ?: ""
             }
         )
+    }
+
+    /**
+     * 将 HTML 元素转为保留换行的纯文本
+     */
+    fun htmlToPlainText(element: Element?): String {
+        if (element == null) return ""
+        val clone = element.clone()
+        clone.select("br").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
+        clone.select("p").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
+        return clone.wholeText()
+            .replace("\r\n", "\n")
+            .lines()
+            .joinToString("\n") { it.trim() }
+            .replace(Regex("""\n{3,}"""), "\n\n")
+            .trim()
     }
 
     /**

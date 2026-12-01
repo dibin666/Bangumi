@@ -129,26 +129,9 @@ class TimeLine(override val isHeader: Boolean) : SectionEntity {
                         userStarEl?.outerHtml() ?: ""
                     )?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-                    // 条目卡片自带的番剧评分
-                    val cardRateInfo = item.selectFirst(".card .rateInfo")
-                    val cardStar = Regex("""stars([0-9]+)""").find(
-                        cardRateInfo?.selectFirst(".starlight")?.outerHtml() ?: ""
-                    )?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val cardScore = cardRateInfo?.selectFirst(".fade")?.text()?.trim()?.toFloatOrNull() ?: 0f
-
                     val isUserRating = userStar > 0
-                    val collectStar = when {
-                        isUserRating -> userStar
-                        cardStar > 0 -> cardStar
-                        cardScore > 0f -> Math.round(cardScore)
-                        else -> 0
-                    }
-                    val rateScore = when {
-                        isUserRating -> userStar.toFloat()
-                        cardScore > 0f -> cardScore
-                        cardStar > 0 -> cardStar.toFloat()
-                        else -> 0f
-                    }
+                    val collectStar = if (isUserRating) userStar else 0
+                    val rateScore = if (isUserRating) userStar.toFloat() else 0f
 
                     // 提取番剧中文命名（优先从 .card .title 获取，其次从 data-subject-name-cn 属性获取）
                     val cardTitleLink = item.selectFirst(".card .title a")

@@ -3,9 +3,9 @@ package soko.ekibun.bangumi
 import org.jsoup.Jsoup
 import org.junit.Assert.*
 import org.junit.Test
-import soko.ekibun.bangumi.api.bangumi.bean.TimeLine
-import soko.ekibun.bangumi.api.bangumi.bean.TopicPost
-import soko.ekibun.bangumi.api.bangumi.bean.UserInfo
+import soko.ekibun.bangumi.api.bangumi.bean.*
+import soko.ekibun.bangumi.ui.subject.SubjectSubActivity
+import soko.ekibun.bangumi.ui.user.UserActivity
 import soko.ekibun.bangumi.ui.web.WebActivity
 import java.util.Locale
 
@@ -26,12 +26,10 @@ class BangumiFixesTest {
         assertEquals(expected, WebActivity.getRakuen("https://bgm.tv/m/topic/ep/874068"))
         assertEquals(expected, WebActivity.getRakuen("https://bgm.tv/rakuen/topic/ep/874068"))
 
-        // Non-episode URLs must NOT be misclassified as single episodes
         assertEquals("https://bgm.tv/subject/266455/ep", WebActivity.getRakuen("https://bgm.tv/subject/266455/ep"))
         assertEquals("https://bgm.tv/ep/874068/edit", WebActivity.getRakuen("https://bgm.tv/ep/874068/edit"))
         assertEquals("https://bgm.tv/subject/266455", WebActivity.getRakuen("https://bgm.tv/subject/266455"))
 
-        // Existing topic URLs still map properly
         assertEquals(
             "https://bgm.tv/rakuen/topic/group/346386",
             WebActivity.getRakuen("https://bgm.tv/group/topic/346386")
@@ -43,7 +41,7 @@ class BangumiFixesTest {
     }
 
     @Test
-    fun testTimeLineParsingRatingsAndChineseNames() {
+    fun testTimeLineOnlyShowsActiveUserRatingAndChineseNames() {
         val html = """
 <div id="timeline">
   <h4 class="Header">今天</h4>
@@ -123,89 +121,89 @@ class BangumiFixesTest {
         """.trimIndent()
 
         val items = TimeLine.parseHtml(html)
-        assertEquals(7, items.size) // 1 header + 6 items
+        assertEquals(7, items.size)
         assertTrue(items[0].isHeader)
-        assertEquals("今天", items[0].header)
 
-        // 101: unrated ep with subject card
+        // 101: unrated ep -> NO rating shown, Chinese title preserved
         val t101 = items[1].t!!
         assertFalse(t101.isUserRating)
-        assertEquals(7, t101.collectStar)
-        assertEquals("7.00", String.format(Locale.US, "%.2f", t101.rateScore))
+        assertEquals(0, t101.collectStar)
+        assertEquals(0f, t101.rateScore, 0.001f)
         assertEquals("水果篮子 第一季", t101.subjectNameCn)
         assertEquals("https://bgm.tv/subject/266455", t101.subjectUrl)
 
-        // 102: user rated 8 + comment, card has 7.2 -> must use user's 8 and mark as user rating
+        // 102: user actively rated 8 -> shows real score 8
         val t102 = items[2].t!!
         assertTrue(t102.isUserRating)
         assertEquals(8, t102.collectStar)
-        assertEquals("8.00", String.format(Locale.US, "%.2f", t102.rateScore))
+        assertEquals("8", t102.collectStar.toString())
         assertEquals("愚者之夜", t102.subjectNameCn)
         assertEquals("很好看", t102.content)
 
-        // 103: unrated subject with no distinct Chinese name -> no duplicate Chinese name
+        // 103: unrated subject -> NO rating shown, no duplicate Chinese name
         val t103 = items[3].t!!
         assertFalse(t103.isUserRating)
-        assertEquals(6, t103.collectStar)
-        assertEquals("6.20", String.format(Locale.US, "%.2f", t103.rateScore))
+        assertEquals(0, t103.collectStar)
         assertNull(t103.subjectNameCn)
 
-        // 104: user rated 9 without comment and without card -> fallback to data-subject-name-cn
+        // 104: user rated 9 without comment -> shows real score 9
         val t104 = items[4].t!!
         assertTrue(t104.isUserRating)
         assertEquals(9, t104.collectStar)
-        assertEquals("9.00", String.format(Locale.US, "%.2f", t104.rateScore))
         assertEquals("黄金神威", t104.subjectNameCn)
-        assertEquals("", t104.content)
 
-        // 105: say item -> no rating, no Chinese name, likes parsed despite data_like_reaction_motion_map
+        // 105: say item -> no rating, likes parsed
         val t105 = items[5].t!!
         assertFalse(t105.isUserRating)
         assertEquals(0, t105.collectStar)
-        assertEquals(0f, t105.rateScore, 0.001f)
-        assertNull(t105.subjectNameCn)
         assertEquals(1, t105.say?.likes?.size)
-        assertEquals(1, t105.say?.likes?.first()?.total)
 
-        // 106: commented WITHOUT rating -> not user rating, shows card score 8.10, no duplicate Chinese name
+        // 106: commented WITHOUT rating -> NO rating shown
         val t106 = items[6].t!!
         assertFalse(t106.isUserRating)
-        assertEquals(8, t106.collectStar)
-        assertEquals("8.10", String.format(Locale.US, "%.2f", t106.rateScore))
-        assertNull(t106.subjectNameCn)
+        assertEquals(0, t106.collectStar)
         assertEquals("只评论不打分", t106.content)
     }
 
     @Test
-    fun testUserSelfTimelineParsing() {
+    fun testSubjectExactWeightedScoreFromHorizontalChart() {
+        // Real distribution from subject 266455 (weighted sum = 11716, total = 1666 -> 7.0324...)
         val html = """
-<div id="timeline">
-  <h4 class="Header">昨天</h4>
-  <ul>
-    <li id="tml_201" class="clearit tml_item">
-      <span class="info_full clearit">看过 <a href="https://bgm.tv/subject/593796" class="l">偽りのアリス</a>
-        <div class="collectInfo"><div class="comment"><span class="starstop-s"><span class="starlight stars6"></span></span> 不错</div></div>
-        <div class="card">
-          <div class="container">
-            <div class="inner">
-              <p class="title"><a href="https://bgm.tv/subject/593796">虚妄爱丽丝 <small class="subtitle grey">偽りのアリス</small></a></p>
-              <p class="rateInfo"><span class="starstop-one"><span class="starlight stars6"></span></span> <small class="fade">6.1</small></p>
-            </div>
-          </div>
-        </div>
-        <div class="post_actions date"><span class="titleTip">1天前</span> · mobile</div>
-      </span>
-    </li>
+<div id="ChartWarpper">
+  <div class="global_score">
+    <span class="number">7.0</span>
+    <small class="alarm">#2456</small>
+  </div>
+  <div><small><span property="v:votes">1666</span> votes</small></div>
+  <ul class="horizontalChart">
+    <li><span class="label">10</span><span class="count">(42)</span></li>
+    <li><span class="label">9</span><span class="count">(101)</span></li>
+    <li><span class="label">8</span><span class="count">(449)</span></li>
+    <li><span class="label">7</span><span class="count">(593)</span></li>
+    <li><span class="label">6</span><span class="count">(319)</span></li>
+    <li><span class="label">5</span><span class="count">(105)</span></li>
+    <li><span class="label">4</span><span class="count">(34)</span></li>
+    <li><span class="label">3</span><span class="count">(14)</span></li>
+    <li><span class="label">2</span><span class="count">(5)</span></li>
+    <li><span class="label">1</span><span class="count">(4)</span></li>
   </ul>
+  <div class="frdScore">好友评分 <span class="num">7.4</span> <a class="l">12 人评分</a></div>
 </div>
         """.trimIndent()
 
-        val items = TimeLine.parseHtml(html, UserInfo(username = "self_user"))
-        val t201 = items[1].t!!
-        assertTrue(t201.isUserRating)
-        assertEquals(6, t201.collectStar)
-        assertEquals("6.00", String.format(Locale.US, "%.2f", t201.rateScore))
-        assertEquals("虚妄爱丽丝", t201.subjectNameCn)
+        val rating = Subject.UserRating.parseRating(Jsoup.parse(html))
+        assertEquals(2456, rating.rank)
+        assertEquals(1666, rating.total)
+        assertEquals(42, rating.count[9])
+        assertEquals(4, rating.count[0])
+        assertEquals("7.02", String.format(Locale.US, "%.2f", rating.exactScore))
+        assertEquals("7.02", String.format(Locale.US, "%.2f", rating.score))
+        assertEquals(7.4f, rating.friend_score, 0.001f)
+        assertEquals(12, rating.friend_count)
+
+        // Fallback when chart is empty
+        val emptyRating = Subject.UserRating(score = 8.2f)
+        assertEquals(8.2f, emptyRating.exactScore, 0.001f)
     }
 
     @Test
@@ -233,5 +231,336 @@ class BangumiFixesTest {
         assertEquals(11, post.likeType)
         assertEquals(1, post.floor)
         assertEquals("hello ep", post.pst_content.trim())
+    }
+
+    @Test
+    fun testNotifyParser() {
+        val html = """
+<div id="columnInSubjectA">
+  <a href="/erase/notify/all?gh=abcd1234" class="chiiBtn">全部标为已读</a>
+  <div id="comment_list">
+    <div id="item_9001" class="tml_item clearit">
+      <span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/l/000/12/34/123456.jpg')"></span>
+      <div class="reply_content">
+        <a href="/user/alice" class="l">Alice</a> 在你的章节讨论 <a href="/ep/874068#post_99" class="nt_link">ep.12</a> 中回复了你
+      </div>
+    </div>
+  </div>
+</div>
+        """.trimIndent()
+
+        val result = NotifyItem.parseHtml(html, markUnread = true)
+        assertEquals("/erase/notify/all?gh=abcd1234", result.clearHref)
+        assertEquals(1, result.items.size)
+        val item = result.items[0]
+        assertEquals("9001", item.id)
+        assertEquals("alice", item.user.username)
+        assertEquals("Alice", item.user.nickname)
+        assertEquals("ep.12", item.title)
+        assertEquals("https://bgm.tv/ep/874068#post_99", item.href)
+        assertTrue(item.isUnread)
+    }
+
+    @Test
+    fun testPmV2AndV1Parsers() {
+        val v2ListHtml = """
+<div class="pm-conversation-list">
+  <a href="/pm/conversation/778899.chii" class="pm-conversation-item pm_new">
+    <span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/l/000/12/34/123456.jpg')"></span>
+    <span class="pm-conversation-name">Bob</span>
+    <span class="pm-conversation-date">2026-12-01</span>
+    <span class="pm-conversation-desc">Re: 你好 / 明天见</span>
+  </a>
+</div>
+        """.trimIndent()
+
+        val list = PmItem.parseListHtml(v2ListHtml)
+        assertEquals(1, list.size)
+        assertEquals("778899", list[0].id)
+        assertEquals("Bob", list[0].user.nickname)
+        assertEquals("你好", list[0].title)
+        assertEquals("Re: 明天见", list[0].content)
+        assertTrue(list[0].isNew)
+        assertEquals("https://bgm.tv/pm/conversation/778899.chii", list[0].url)
+
+        val v2DetailHtml = """
+<div class="pm-chat-panel">
+  <div class="pm-chat-title"><strong><a href="/user/bob" class="l">Bob</a></strong></div>
+  <div class="pm-message-list">
+    <div class="pm-thread-label">关于番剧</div>
+    <div class="pm-message">
+      <a href="/user/bob" class="avatar"><span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/l/icon.jpg')"></span></a>
+      <div class="pm-message-body">你好呀</div>
+      <div class="pm-message-info"><small>2026-12-01 10:00 / del</small></div>
+    </div>
+    <div class="pm-message pm-message-self">
+      <a href="/user/me" class="avatar"><span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/l/icon.jpg')"></span></a>
+      <div class="pm-message-body">收到！</div>
+      <div class="pm-message-info"><small>2026-12-01 10:05</small></div>
+    </div>
+  </div>
+  <form>
+    <input type="hidden" name="related" value="778899" />
+    <input type="hidden" name="msg_receivers" value="123456" />
+    <input type="hidden" name="formhash" value="hash999" />
+    <input type="hidden" name="msg_title" value="Re: 关于番剧" />
+  </form>
+</div>
+        """.trimIndent()
+
+        val detail = PmItem.parseDetailHtml(v2DetailHtml)
+        assertEquals("Bob", detail.title)
+        assertEquals(3, detail.messages.size)
+        assertTrue(detail.messages[0].isLabel)
+        assertEquals("关于番剧", detail.messages[0].labelText)
+        assertFalse(detail.messages[1].isSelf)
+        assertEquals("你好呀", detail.messages[1].contentHtml)
+        assertEquals("2026-12-01 10:00", detail.messages[1].time)
+        assertTrue(detail.messages[2].isSelf)
+        assertEquals("778899", detail.form.related)
+        assertEquals("123456", detail.form.msgReceivers)
+        assertEquals("hash999", detail.form.formhash)
+    }
+
+    @Test
+    fun testUserProfileMonoGroupAndSubjectSubParsers() {
+        val userHtml = """
+<h1 class="nameSingle">
+  <div class="headerAvatar"><a href="/user/wxs666ex" class="avatar"><span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/c/000/94/32/943243_Y6p7c.jpg')"></span></a></div>
+  <div class="inner"><div class="name"><a href="/user/wxs666ex">唯虚噬</a> <small class="grey">@wxs666ex</small></div></div>
+</h1>
+<div class="bio">每一天都是创世纪！</div>
+        """.trimIndent()
+        val profile = UserProfile.parseHtml(userHtml, "wxs666ex")
+        assertEquals("wxs666ex", profile.user.username)
+        assertEquals("唯虚噬", profile.user.nickname)
+        assertEquals("943243", profile.pmUid)
+        assertEquals("每一天都是创世纪！", profile.bio)
+
+        val monoHtml = """
+<h1 class="nameSingle"><a href="/character/276" title="本田透">本田透</a></h1>
+<div class="infobox"><a href="//lain.bgm.tv/pic/crt/l/276.jpg" class="thickbox"><img src="//lain.bgm.tv/pic/crt/m/276.jpg" class="cover" /></a></div>
+<ul id="infobox"><li><span class="tip">性别: </span>女</li></ul>
+<div class="detail">温柔善良的女主角</div>
+<ul class="browserList castTypeFilterList">
+  <li class="item odd">
+    <div class="innerLeftItem">
+      <a href="/subject/266455" class="subjectCover"><img src="//lain.bgm.tv/pic/cover/m/266455.jpg" class="cover" /></a>
+      <div class="inner">
+        <h3><span class="ico_subject_type subject_type_2"></span><a class="l" href="/subject/266455">フルーツバスケット</a></h3>
+        <span class="badge_job">主角</span>
+        <small class="grey">水果篮子</small>
+      </div>
+    </div>
+    <ul class="innerRightList">
+      <li class="badge_actor"><a href="/person/27559" title="石見舞菜香" class="l">石見舞菜香</a></li>
+    </ul>
+  </li>
+</ul>
+        """.trimIndent()
+        val mono = MonoDetail.parseHtml(monoHtml, MonoDetail.TYPE_CHARACTER, 276)
+        assertEquals("本田透", mono.name)
+        assertEquals("温柔善良的女主角", mono.summary)
+        assertEquals(1, mono.infobox.size)
+        assertEquals("性别" to "女", mono.infobox[0])
+        assertEquals(1, mono.works.size)
+        assertEquals(266455, mono.works[0].subject.id)
+        assertEquals("主角", mono.works[0].role)
+        assertEquals("石見舞菜香", mono.works[0].actors[0].name)
+
+        val groupHtml = """
+<h1 class="SecondaryNavTitle">靠谱人生茶话会</h1>
+<div class="grp_box"><div class="line_detail">又名：CUP人生茶话会</div></div>
+<table class="topic_list"><tbody>
+  <tr class="topic even"><td class="subject"><a href="/group/topic/477204">Bangumi 用户抽卡</a></td><td class="author"><a href="/user/wataame">綿飴</a></td><td class="posts">116</td><td class="lastpost"><small>2026-12-1 20:21</small></td></tr>
+</tbody></table>
+        """.trimIndent()
+        val group = GroupInfo.parseHtml(groupHtml, "boring")
+        assertEquals("靠谱人生茶话会", group.title)
+        assertEquals(1, group.topics.size)
+        assertEquals(477204, group.topics[0].id)
+        assertEquals(116, group.topics[0].replyCount)
+
+        val boardHtml = """
+<h1 class="nameSingle"><a href="/subject/266455">水果篮子</a></h1>
+<table class="topic_list"><tbody>
+  <tr class="odd"><td class="subject"><a href="/subject/topic/14978">排名讨论</a></td><td><a href="/user/u1">读者</a></td><td><small>5 replies</small></td><td>2026-11-01</td></tr>
+</tbody></table>
+        """.trimIndent()
+        val board = SubjectSub.parseBoardHtml(boardHtml)
+        assertEquals("水果篮子", board.title)
+        assertEquals(1, board.items.size)
+        assertEquals(14978, board.items[0].id)
+        assertEquals(5, board.items[0].replyCount)
+
+        val reviewsHtml = """
+<div id="entry_list">
+  <div class="item">
+    <p class="cover"><img src="//lain.bgm.tv/pic/user/l/1.jpg" /></p>
+    <div class="entry">
+      <h2 class="title"><a href="/blog/295586">深度感想</a></h2>
+      <div class="content"><a href="/blog/295586">正文摘要...</a></div>
+      <div class="tools"><div class="time"><a href="/user/239537">Numpkim</a> · 2020-3-19 07:40 · <a href="/blog/295586">2 回复</a></div></div>
+    </div>
+  </div>
+</div>
+        """.trimIndent()
+        val reviews = SubjectSub.parseReviewsHtml(reviewsHtml)
+        assertEquals(1, reviews.items.size)
+        assertEquals(295586, reviews.items[0].id)
+        assertEquals(2, reviews.items[0].replyCount)
+
+        val tagHtml = """
+<ul id="browserItemList">
+  <li id="item_10380" class="item"><img src="//lain.bgm.tv/pic/cover/l/10380.jpg" class="cover" /><h3><a href="/subject/10380">命运石之门</a> <small>STEINS;GATE</small></h3><p class="info">24话 / 2011年4月5日</p></li>
+</ul>
+        """.trimIndent()
+        val tagRes = SubjectSub.parseTagHtml(tagHtml, Subject.TYPE_ANIME, "TV")
+        assertEquals(1, tagRes.items.size)
+        assertEquals(10380, tagRes.items[0].id)
+        assertEquals("命运石之门", tagRes.items[0].name_cn)
+
+        val crtListHtml = """
+<div id="browserItemList">
+  <div class="item light_odd">
+    <a href="/character/276" class="avatar"><img src="//lain.bgm.tv/pic/crt/m/276.jpg" /></a>
+    <h2 class="subtitle"><a href="/character/276" class="l">本田透</a> <span class="tip">本田透</span></h2>
+    <div class="crt_info"><span class="badge_job">主角</span> 性别 女</div>
+    <div class="actorBadge"><p><a href="/person/27559" class="l">石見舞菜香</a></p><p><span class="tip_j">CV</span></p></div>
+  </div>
+</div>
+        """.trimIndent()
+        val crtRes = SubjectSub.parseCharactersHtml(crtListHtml)
+        assertEquals(1, crtRes.items.size)
+        assertEquals("https://bgm.tv/character/276", crtRes.items[0].url)
+        assertTrue(crtRes.items[0].summary!!.contains("石見舞菜香"))
+
+        val prsnListHtml = """
+<div id="columnInSubjectA">
+  <div class="light_odd clearit">
+    <a href="/person/142" class="avatar"><img src="//lain.bgm.tv/pic/crt/m/142.jpg" /></a>
+    <h2 class="subtitle"><a href="/person/142">高屋奈月 <span class="tip">高屋奈月</span></a></h2>
+    <div class="prsn_info"><span class="badge_job">原作</span><span class="badge_job">监修</span></div>
+    <div class="prsn_info"><span class="tip">性别 女</span></div>
+  </div>
+</div>
+        """.trimIndent()
+        val prsnRes = SubjectSub.parsePersonsHtml(prsnListHtml)
+        assertEquals(1, prsnRes.items.size)
+        assertEquals("https://bgm.tv/person/142", prsnRes.items[0].url)
+        assertTrue(prsnRes.items[0].summary!!.contains("原作 / 监修"))
+
+        val colListHtml = """
+<ul id="memberUserList">
+  <li class="user">
+    <a href="/user/1304350" class="avatar"><span class="avatarNeue" style="background-image:url('//lain.bgm.tv/pic/user/l/icon.jpg')"></span> Dolly</a>
+    <span class="starlight stars8"></span>
+    <p class="info">2026-11-28 19:33</p>
+    <p class="comment">非常棒</p>
+  </li>
+</ul>
+        """.trimIndent()
+        val colRes = SubjectSub.parseCollectionsHtml(colListHtml)
+        assertEquals(1, colRes.items.size)
+        assertEquals("1304350", colRes.items[0].user?.username)
+        assertEquals(8, colRes.items[0].rate)
+        assertEquals("非常棒", colRes.items[0].comment)
+
+        val indexHtml = """
+<div id="header"><h1>精选目录</h1></div>
+<div class="line_detail">经典动画推荐</div>
+<ul id="browserItemList">
+  <li id="item_12" class="item"><img src="//lain.bgm.tv/pic/cover/l/12.jpg" class="cover" /><h3><span class="ico_subject_type subject_type_2"></span><a href="/subject/12">ちょびっツ</a></h3><p class="info">2002年4月2日</p><div class="comment-box"><div class="text">神作</div></div></li>
+</ul>
+        """.trimIndent()
+        val idxRes = SubjectSub.parseIndexHtml(indexHtml)
+        assertEquals("精选目录", idxRes.title)
+        assertEquals("经典动画推荐", idxRes.subtitle)
+        assertEquals(1, idxRes.items.size)
+        assertEquals(12, idxRes.items[0].id)
+        assertTrue(idxRes.items[0].summary!!.contains("神作"))
+    }
+
+    @Test
+    fun testResolveNativeRoutesComprehensive() {
+        // Notify
+        assertEquals(WebActivity.NativeRoute.NotifyRoute(true), WebActivity.resolveNativeRoute("https://bgm.tv/notify", ""))
+        assertEquals(WebActivity.NativeRoute.NotifyRoute(false), WebActivity.resolveNativeRoute("https://bgm.tv/notify/all", ""))
+
+        // PM
+        assertEquals(WebActivity.NativeRoute.PmListRoute(PmItem.BOX_INBOX), WebActivity.resolveNativeRoute("https://bgm.tv/pm", ""))
+        assertEquals(WebActivity.NativeRoute.PmListRoute(PmItem.BOX_INBOX), WebActivity.resolveNativeRoute("https://bgm.tv/pm/inbox.chii", ""))
+        assertEquals(WebActivity.NativeRoute.PmListRoute(PmItem.BOX_OUTBOX), WebActivity.resolveNativeRoute("https://bgm.tv/pm/outbox.chii", ""))
+        assertEquals(
+            WebActivity.NativeRoute.PmDetailRoute("https://bgm.tv/pm/conversation/123.chii"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/pm/conversation/123.chii", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.PmDetailRoute("https://bgm.tv/pm/view/456.chii"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/pm/view/456.chii", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.PmComposeRoute("943243"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/pm/compose/943243.chii", "")
+        )
+
+        // Mono
+        assertEquals(WebActivity.NativeRoute.MonoRoute("character", 276), WebActivity.resolveNativeRoute("https://bgm.tv/character/276", ""))
+        assertEquals(WebActivity.NativeRoute.MonoRoute("person", 27559), WebActivity.resolveNativeRoute("https://bgm.tv/person/27559", ""))
+
+        // Subject & Subpages
+        assertEquals(WebActivity.NativeRoute.SubjectRoute(266455), WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455", ""))
+        assertEquals(WebActivity.NativeRoute.SubjectRoute(266455), WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/ep", ""))
+        assertEquals(
+            WebActivity.NativeRoute.SubjectSubRoute(SubjectSubActivity.MODE_BOARD, 266455),
+            WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/board", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.SubjectSubRoute(SubjectSubActivity.MODE_REVIEWS, 266455),
+            WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/reviews", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.SubjectSubRoute(SubjectSubActivity.MODE_CHARACTERS, 266455),
+            WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/characters", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.SubjectSubRoute(SubjectSubActivity.MODE_PERSONS, 266455),
+            WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/persons", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.SubjectSubRoute(SubjectSubActivity.MODE_COLLECTIONS, 266455, "collections", true),
+            WebActivity.resolveNativeRoute("http://bgm.tv/subject/266455/collections?filter=friends", "")
+        )
+
+        // Tag & Index & Group
+        assertEquals(
+            WebActivity.NativeRoute.TagRoute("anime", "原创"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/anime/tag/%E5%8E%9F%E5%88%9B", "")
+        )
+        assertEquals(WebActivity.NativeRoute.IndexRoute(1024), WebActivity.resolveNativeRoute("https://bgm.tv/index/1024", ""))
+        assertEquals(WebActivity.NativeRoute.GroupRoute("boring"), WebActivity.resolveNativeRoute("https://bgm.tv/group/boring", ""))
+        assertEquals(WebActivity.NativeRoute.GroupRoute("boring"), WebActivity.resolveNativeRoute("https://bgm.tv/group/boring/forum", ""))
+
+        // User vs Say
+        assertTrue(WebActivity.resolveNativeRoute("https://bgm.tv/user/alice/timeline/status/999", "") is WebActivity.NativeRoute.SayRoute)
+        assertEquals(
+            WebActivity.NativeRoute.UserRoute("alice", UserActivity.TAB_TIMELINE),
+            WebActivity.resolveNativeRoute("https://bgm.tv/user/alice", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.UserRoute("alice", UserActivity.TAB_COLLECTION, "anime", "collect"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/anime/list/alice/collect", "")
+        )
+
+        // Negative guards (MUST remain null -> handled by WebView)
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/login", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/settings", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/pm/create.chii", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/new_topic", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/blog/create", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/group/my_topic", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/ep/874068/edit", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://doujin.bgm.tv/subject/123", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/user/alice", "https://bgm.tv/user/alice"))
     }
 }

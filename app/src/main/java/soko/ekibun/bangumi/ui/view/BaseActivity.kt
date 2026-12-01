@@ -157,22 +157,35 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
         if (!onBackListener()) finish()
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    protected open fun createBackInvokedCallback(): OnBackInvokedCallback {
+        return OnBackInvokedCallback {
+            handleBackInvoked()
+            updateBackCallback()
+        }
+    }
+
     private var backInvokedCallback: Any? = null
     private var isBackInvokedRegistered = false
 
     fun updateBackCallback() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isDestroyed) return
-        val shouldIntercept = !isFinishing && shouldInterceptBack()
+        if (isFinishing) {
+            unregisterBackCallback()
+            return
+        }
+        val shouldIntercept = shouldInterceptBack()
         if (shouldIntercept && !isBackInvokedRegistered) {
-            val callback = (backInvokedCallback as? OnBackInvokedCallback) ?: OnBackInvokedCallback {
-                handleBackInvoked()
-                updateBackCallback()
-            }.also { backInvokedCallback = it }
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                callback
-            )
-            isBackInvokedRegistered = true
+            val callback = (backInvokedCallback as? OnBackInvokedCallback) ?: createBackInvokedCallback()
+                .also { backInvokedCallback = it }
+            try {
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    callback
+                )
+                isBackInvokedRegistered = true
+            } catch (_: Exception) {
+            }
         } else if (!shouldIntercept && isBackInvokedRegistered) {
             unregisterBackCallback()
         }
@@ -180,11 +193,17 @@ abstract class BaseActivity(@LayoutRes private val resId: Int? = null) : AppComp
 
     private fun unregisterBackCallback() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !isBackInvokedRegistered) return
-        (backInvokedCallback as? OnBackInvokedCallback)?.let {
-            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+        (backCallbackOrNull())?.let {
+            try {
+                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+            } catch (_: Exception) {
+            }
         }
         isBackInvokedRegistered = false
     }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun backCallbackOrNull(): OnBackInvokedCallback? = backInvokedCallback as? OnBackInvokedCallback
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {

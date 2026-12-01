@@ -38,7 +38,7 @@ class MainPresenter(private val context: MainActivity) {
                 switchUser = null
                 WebActivity.startActivityForAuth(context)
             }
-            else -> WebActivity.startActivity(context, user?.url)
+            else -> WebActivity.launchUrl(context, user?.url, "")
         }
     })
 

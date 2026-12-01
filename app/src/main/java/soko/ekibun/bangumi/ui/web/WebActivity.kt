@@ -228,6 +228,32 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
         return super.onOptionsItemSelected(item)
     }
 
+    internal sealed class NativeRoute {
+        data class TopicRoute(val model: String, val id: Int, val post: Int = 0) : NativeRoute()
+        data class SubjectRoute(val id: Int) : NativeRoute()
+        data class SayRoute(val say: Say) : NativeRoute()
+        data class NotifyRoute(val unreadOnly: Boolean) : NativeRoute()
+        data class PmListRoute(val box: String) : NativeRoute()
+        data class PmDetailRoute(val url: String) : NativeRoute()
+        data class PmComposeRoute(val uid: String) : NativeRoute()
+        data class MonoRoute(val type: String, val id: Int) : NativeRoute()
+        data class SubjectSubRoute(
+            val mode: String,
+            val subjectId: Int,
+            val subPath: String = "collections",
+            val friendsOnly: Boolean = false
+        ) : NativeRoute()
+        data class TagRoute(val subjectType: String, val tag: String) : NativeRoute()
+        data class IndexRoute(val id: Int) : NativeRoute()
+        data class GroupRoute(val groupId: String) : NativeRoute()
+        data class UserRoute(
+            val username: String,
+            val tab: Int = soko.ekibun.bangumi.ui.user.UserActivity.TAB_TIMELINE,
+            val subjectType: String? = null,
+            val collectionStatus: String? = null
+        ) : NativeRoute()
+    }
+
     companion object {
         const val REQUEST_AUTH = 1
         const val FILECHOOSER_RESULTCODE = 2
@@ -249,7 +275,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
          * @param page String?
          */
         fun startActivity(context: Context, page: String?) {
-            context.startActivity(parseIntent(context, page))
+            parseIntent(context, page)?.let { context.startActivity(it) }
         }
 
         /**
@@ -259,7 +285,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
          * @param openUrl String
          */
         fun launchUrl(context: Context, url: String?, openUrl: String) {
-            context.startActivity(parseUrlIntent(context, url, openUrl))
+            parseUrlIntent(context, url, openUrl)?.let { context.startActivity(it) }
         }
 
         /**
@@ -343,6 +369,156 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
         }
 
         private val bgmHosts = arrayOf("bgm.tv", "bangumi.tv", "chii.in", "tinygrail.com")
+        private val reservedGroupPaths = setOf(
+            "topic", "my_topic", "my_reply", "discover", "mine", "all", "new_topic", "category"
+        )
+
+        internal fun resolveNativeRoute(page: String?, openUrl: String): NativeRoute? {
+            val url = page?.split("#")?.get(0) // 去掉post
+            val rakuen = getRakuen(url)
+            if (url == null || url.isEmpty() ||
+                !isBgmPage(url) ||                  // 不是bgm页面
+                rakuen == getRakuen(openUrl) ||     // 不与openUrl相同
+                host(url).contains("doujin") // 忽略天窗联盟
+            ) return null
+
+            val uri = try {
+                URI.create(url)
+            } catch (_: Exception) {
+                null
+            }
+            val rawPath = (uri?.rawPath ?: url.substringBefore("?").replace(Regex("""^https?://[^/]+"""), ""))
+            val cleanPath = rawPath.trimEnd('/')
+            val query = uri?.rawQuery ?: url.substringAfter("?", "")
+
+            // Exclude edit/create/auth/settings pages so they stay in WebView
+            if (cleanPath.startsWith("/login") ||
+                cleanPath.startsWith("/signup") ||
+                cleanPath.startsWith("/settings") ||
+                cleanPath.startsWith("/logout") ||
+                cleanPath.startsWith("/erase/") ||
+                cleanPath.startsWith("/update/") ||
+                cleanPath.startsWith("/pm/create") ||
+                cleanPath == "/rakuen/new_topic" ||
+                cleanPath == "/blog/create" ||
+                cleanPath == "/index/create" ||
+                cleanPath == "/index/browser" ||
+                cleanPath.endsWith("/edit") ||
+                cleanPath.endsWith("/delete") ||
+                cleanPath.endsWith("/new_topic") ||
+                cleanPath.endsWith("/upload")
+            ) return null
+
+            val post = Regex("""#post_([0-9]+)$""").find(page)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+            // Blog
+            Regex("""^/blog/(\d+)$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { blogId ->
+                return NativeRoute.TopicRoute("blog", blogId, post)
+            }
+
+            // Topic / Episode / Character / Person rakuen topic
+            Regex("""/rakuen/topic/([^/]+)/(\d+)""").find(rakuen ?: "")?.groupValues?.let { modelId ->
+                return NativeRoute.TopicRoute(modelId[1], modelId[2].toInt(), post)
+            }
+
+            // Say (must be checked before User)
+            Say.parse(url)?.let { return NativeRoute.SayRoute(it) }
+
+            // Notify
+            if (cleanPath == "/notify") return NativeRoute.NotifyRoute(unreadOnly = true)
+            if (cleanPath == "/notify/all") return NativeRoute.NotifyRoute(unreadOnly = false)
+
+            // PM
+            if (cleanPath == "/pm" || cleanPath == "/pm/inbox.chii") {
+                return NativeRoute.PmListRoute(soko.ekibun.bangumi.api.bangumi.bean.PmItem.BOX_INBOX)
+            }
+            if (cleanPath == "/pm/outbox.chii") {
+                return NativeRoute.PmListRoute(soko.ekibun.bangumi.api.bangumi.bean.PmItem.BOX_OUTBOX)
+            }
+            if (Regex("""^/pm/(?:conversation|view)/(\d+)\.chii$""").matches(cleanPath)) {
+                return NativeRoute.PmDetailRoute(url)
+            }
+            Regex("""^/pm/compose/([^/]+)\.chii$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { uid ->
+                return NativeRoute.PmComposeRoute(uid)
+            }
+
+            // Subject & Subject Subpages
+            Regex("""^/subject/(\d+)(?:/(ep|comments))?$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.SubjectRoute(id)
+            }
+            Regex("""^/subject/(\d+)/board$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.SubjectSubRoute(soko.ekibun.bangumi.ui.subject.SubjectSubActivity.MODE_BOARD, id)
+            }
+            Regex("""^/subject/(\d+)/reviews$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.SubjectSubRoute(soko.ekibun.bangumi.ui.subject.SubjectSubActivity.MODE_REVIEWS, id)
+            }
+            Regex("""^/subject/(\d+)/characters$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.SubjectSubRoute(soko.ekibun.bangumi.ui.subject.SubjectSubActivity.MODE_CHARACTERS, id)
+            }
+            Regex("""^/subject/(\d+)/persons$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.SubjectSubRoute(soko.ekibun.bangumi.ui.subject.SubjectSubActivity.MODE_PERSONS, id)
+            }
+            Regex("""^/subject/(\d+)/(collections|wishes|doings|on_hold|dropped)$""").matchEntire(cleanPath)?.let { match ->
+                val id = match.groupValues[1].toIntOrNull() ?: return null
+                val subPath = match.groupValues[2]
+                val friendsOnly = query.split("&").any { it == "filter=friends" }
+                return NativeRoute.SubjectSubRoute(
+                    soko.ekibun.bangumi.ui.subject.SubjectSubActivity.MODE_COLLECTIONS,
+                    id,
+                    subPath,
+                    friendsOnly
+                )
+            }
+
+            // Character / Person
+            Regex("""^/(character|person)/(\d+)$""").matchEntire(cleanPath)?.let { match ->
+                val type = match.groupValues[1]
+                val id = match.groupValues[2].toIntOrNull() ?: return null
+                return NativeRoute.MonoRoute(type, id)
+            }
+
+            // Tag
+            Regex("""^/(anime|book|music|game|real)/tag/([^/]+)$""").matchEntire(cleanPath)?.let { match ->
+                val subjectType = match.groupValues[1]
+                val decodedTag = try {
+                    java.net.URLDecoder.decode(match.groupValues[2], "UTF-8")
+                } catch (_: Exception) {
+                    match.groupValues[2]
+                }
+                return NativeRoute.TagRoute(subjectType, decodedTag)
+            }
+
+            // Index / Catalog
+            Regex("""^/index/(\d+)$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { id ->
+                return NativeRoute.IndexRoute(id)
+            }
+
+            // Group
+            Regex("""^/group/([^/]+)(?:/forum)?$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { groupId ->
+                if (groupId !in reservedGroupPaths) {
+                    return NativeRoute.GroupRoute(groupId)
+                }
+            }
+
+            // User profile / timeline / collection list
+            Regex("""^/user/([^/]+)(?:/timeline)?$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { username ->
+                return NativeRoute.UserRoute(username, soko.ekibun.bangumi.ui.user.UserActivity.TAB_TIMELINE)
+            }
+            Regex("""^/(anime|book|music|game|real)/list/([^/]+)(?:/(do|collect|wish|on_hold|dropped))?$""").matchEntire(cleanPath)?.let { match ->
+                val subjectType = match.groupValues[1]
+                val username = match.groupValues[2]
+                val status = match.groupValues[3].takeIf { it.isNotEmpty() }
+                return NativeRoute.UserRoute(
+                    username = username,
+                    tab = soko.ekibun.bangumi.ui.user.UserActivity.TAB_COLLECTION,
+                    subjectType = subjectType,
+                    collectionStatus = status
+                )
+            }
+
+            return null
+        }
+
         /**
          * 跳转到对应Activity
          * @param context Context
@@ -351,30 +527,30 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
          * @return Intent?
          */
         fun jumpUrl(context: Context, page: String?, openUrl: String): Intent? {
-            val url = page?.split("#")?.get(0) // 去掉post
-            val rakuen = getRakuen(url)
-            if (url == null || url.isNullOrEmpty() ||
-                !isBgmPage(url) ||                  // 不是bgm页面
-                rakuen == getRakuen(openUrl) ||     // 不与openUrl相同
-                host(url).contains("doujin") // 忽略天窗联盟
-            ) return null
-            val post = Regex("""#post_([0-9]+)$""").find(page)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            //blog
-            val blogId = Regex("""/blog/(\d+)""").find(rakuen ?: "")?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-            if (blogId > 0)
-                return TopicActivity.parseIntent(context, Topic("blog", blogId), post)
-            //Topic
-            val modelId = Regex("""/rakuen/topic/([^/]+)/(\d+)""").find(rakuen ?: "")?.groupValues
-            if (modelId != null)
-                return TopicActivity.parseIntent(context, Topic(modelId[1], modelId[2].toInt()), post)
-            //Subject
-            val regex = Regex("""/subject/([0-9]*)$""")
-            val id = regex.find(url)?.groupValues?.get(1)?.toIntOrNull()
-            if (id != null)
-                return SubjectActivity.parseIntent(context, Subject(id))
-            //Say
-            Say.parse(url)?.let { return SayActivity.parseIntent(context, it) }
-            return null
+            return when (val route = resolveNativeRoute(page, openUrl)) {
+                is NativeRoute.TopicRoute -> TopicActivity.parseIntent(context, Topic(route.model, route.id), route.post)
+                is NativeRoute.SubjectRoute -> SubjectActivity.parseIntent(context, Subject(route.id))
+                is NativeRoute.SayRoute -> SayActivity.parseIntent(context, route.say)
+                is NativeRoute.NotifyRoute -> soko.ekibun.bangumi.ui.notify.NotifyActivity.parseIntent(context, route.unreadOnly)
+                is NativeRoute.PmListRoute -> soko.ekibun.bangumi.ui.pm.PmActivity.parseIntent(context, route.box)
+                is NativeRoute.PmDetailRoute -> soko.ekibun.bangumi.ui.pm.PmDetailActivity.parseIntent(context, route.url)
+                is NativeRoute.PmComposeRoute -> soko.ekibun.bangumi.ui.pm.PmDetailActivity.parseComposeIntent(context, route.uid)
+                is NativeRoute.MonoRoute -> soko.ekibun.bangumi.ui.mono.MonoActivity.parseIntent(context, route.type, route.id)
+                is NativeRoute.SubjectSubRoute -> soko.ekibun.bangumi.ui.subject.SubjectSubActivity.parseSubjectSubIntent(
+                    context, route.mode, route.subjectId, route.subPath, route.friendsOnly
+                )
+                is NativeRoute.TagRoute -> soko.ekibun.bangumi.ui.subject.SubjectSubActivity.parseTagIntent(
+                    context, route.subjectType, route.tag
+                )
+                is NativeRoute.IndexRoute -> soko.ekibun.bangumi.ui.subject.SubjectSubActivity.parseIndexIntent(
+                    context, route.id
+                )
+                is NativeRoute.GroupRoute -> soko.ekibun.bangumi.ui.group.GroupActivity.parseIntent(context, route.groupId)
+                is NativeRoute.UserRoute -> soko.ekibun.bangumi.ui.user.UserActivity.parseIntent(
+                    context, route.username, route.tab, route.subjectType, route.collectionStatus
+                )
+                null -> null
+            }
         }
     }
 }

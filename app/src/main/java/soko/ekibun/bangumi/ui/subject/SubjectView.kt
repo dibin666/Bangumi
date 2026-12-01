@@ -300,9 +300,11 @@ class SubjectView(private val context: SubjectActivity) {
             detail.item_ep_status.value = subject.ep_status
             detail.item_progress_edit.visibility = View.INVISIBLE
             subject.rating?.let {
-                detail.detail_score.text = if (it.score == 0f) "-" else String.format("%.1f", it.score)
+                val exact = it.exactScore
+                detail.detail_score.text =
+                    if (exact == 0f) "-" else String.format(java.util.Locale.US, "%.2f", exact)
                 detail.detail_friend_score.text =
-                    if (it.friend_score == 0f) "-" else String.format("%.1f", it.friend_score)
+                    if (it.friend_score == 0f) "-" else String.format(java.util.Locale.US, "%.1f", it.friend_score)
                 detail.detail_score_count.text =
                     "×${if (it.total > 1000) "${it.total / 1000}k" else it.total.toString()}"
                 detail.item_friend_score_label.text = context.getString(R.string.friend_score)
@@ -372,9 +374,11 @@ class SubjectView(private val context: SubjectActivity) {
         if (tag == null || tag == Subject.SaxTag.TAGS) {
             tagAdapter.setNewInstance(subject.tags?.toMutableList())
             tagAdapter.setOnItemClickListener { _, _, position ->
-                WebActivity.startActivity(
+                val encodedTag = java.net.URLEncoder.encode(tagAdapter.data[position].first, "UTF-8").replace("+", "%20")
+                WebActivity.launchUrl(
                     context,
-                    "${Bangumi.SERVER}/${subject.type}/tag/${tagAdapter.data[position].first}"
+                    "${Bangumi.SERVER}/${subject.type}/tag/$encodedTag",
+                    ""
                 )
             }
         }

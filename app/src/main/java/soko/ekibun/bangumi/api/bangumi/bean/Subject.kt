@@ -108,7 +108,58 @@ data class Subject(
         val score: Float = 0f,
         val friend_score: Float = 0f,
         val friend_count: Int = 0
-    )
+    ) {
+        /**
+         * 根据各分档打分人数精确计算加权平均分（参考评分显示优化脚本逻辑）
+         */
+        val exactScore: Float
+            get() = calculateExactScore(count, score)
+
+        companion object {
+            fun calculateExactScore(count: IntArray, fallbackScore: Float = 0f): Float {
+                var totalVotes = 0L
+                var weightedSum = 0.0
+                for (i in count.indices) {
+                    val votes = count[i]
+                    if (votes > 0) {
+                        totalVotes += votes
+                        weightedSum += votes.toDouble() * (i + 1)
+                    }
+                }
+                return if (totalVotes > 0) (weightedSum / totalVotes).toFloat() else fallbackScore
+            }
+
+            internal fun parseRating(doc: org.jsoup.nodes.Document, fallback: UserRating? = null): UserRating {
+                val counts = IntArray(10)
+                doc.select(".horizontalChart li")?.forEach {
+                    val label = it.selectFirst(".label")?.text()?.trim()?.toIntOrNull() ?: 0
+                    if (label in 1..10) {
+                        counts[label - 1] =
+                            it.selectFirst(".count")?.text()?.trim('(', ')', ' ')?.toIntOrNull() ?: 0
+                    }
+                }
+                val parsedTotal = doc.selectFirst("span[property=\"v:votes\"]")?.text()?.trim()?.toIntOrNull()
+                    ?: counts.sum().takeIf { it > 0 }
+                    ?: fallback?.total ?: 0
+                val fallbackScore = doc.selectFirst(".global_score .number")?.text()?.trim()?.toFloatOrNull()
+                    ?: fallback?.score ?: 0f
+                val effectiveCounts = if (counts.sum() > 0) counts else (fallback?.count ?: counts)
+                val exact = calculateExactScore(effectiveCounts, fallbackScore)
+                return UserRating(
+                    rank = doc.selectFirst(".global_score .alarm")?.text()?.trim('#')?.toIntOrNull()
+                        ?: fallback?.rank ?: 0,
+                    total = parsedTotal,
+                    count = effectiveCounts,
+                    score = exact,
+                    friend_score = doc.selectFirst(".frdScore .num")?.text()?.trim()?.toFloatOrNull()
+                        ?: fallback?.friend_score ?: 0f,
+                    friend_count = doc.selectFirst(".frdScore a.l")?.text()?.split(" ")?.getOrNull(0)
+                        ?.toIntOrNull()
+                        ?: fallback?.friend_count ?: 0
+                )
+            }
+        }
+    }
 
     /**
      * 条目收藏
@@ -299,27 +350,7 @@ data class Subject(
                                 }
                         }
                         SaxTag.COLLECT -> {
-                            subject.rating = UserRating(
-                                rank = doc.selectFirst(".global_score .alarm")?.text()?.trim('#')?.toIntOrNull()
-                                    ?: subject.rating?.rank ?: 0,
-                                total = doc.selectFirst("span[property=\"v:votes\"]")?.text()?.toIntOrNull()
-                                    ?: subject.rating?.total ?: 0,
-                                count = {
-                                    val counts = IntArray(10)
-                                    doc.select(".horizontalChart li")?.forEach {
-                                        counts[(it.selectFirst(".label")?.text()?.toIntOrNull() ?: 0) - 1] =
-                                            it.selectFirst(".count").text()?.trim('(', ')')?.toIntOrNull() ?: 0
-                                    }
-                                    counts
-                                }(),
-                                score = doc.selectFirst(".global_score .number")?.text()?.toFloatOrNull()
-                                    ?: subject.rating?.score ?: 0f,
-                                friend_score = doc.selectFirst(".frdScore .num")?.text()?.toFloatOrNull()
-                                    ?: subject.rating?.friend_score ?: 0f,
-                                friend_count = doc.selectFirst(".frdScore a.l")?.text()?.split(" ")?.getOrNull(0)
-                                    ?.toIntOrNull()
-                                    ?: subject.rating?.friend_count ?: 0
-                            )
+                            subject.rating = UserRating.parseRating(doc, subject.rating)
                             subject.collect = doc.selectFirst("#collectBoxForm")?.let {
                                 Collection(
                                     status = doc.selectFirst(".collectType input[checked=checked]")

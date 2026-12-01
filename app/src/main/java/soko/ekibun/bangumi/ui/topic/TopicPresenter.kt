@@ -124,7 +124,7 @@ class TopicPresenter(private val context: TopicActivity, topic: Topic, scrollPos
             val post = topicView.adapter.data[position] as TopicPost
             when (v.id) {
                 R.id.item_avatar ->
-                    WebActivity.startActivity(v.context, "${Bangumi.SERVER}/user/${post.username}")
+                    WebActivity.launchUrl(v.context, "${Bangumi.SERVER}/user/${post.username}", "")
                 R.id.item_reply -> {
                     showReplyPopupWindow(topic, post)
                 }

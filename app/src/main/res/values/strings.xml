@@ -253,7 +253,6 @@
     <string name="history_dialog_clear">清空历史记录?</string>
     <string name="reply_dialog_remove">删除这条回复?</string>
     <string name="timeline_dialog_add">添加动态</string>
-    <string name="timeline_rate_label">打分</string>
 
     <string name="parse_new_version">新版本：%1$s</string>
 
@@ -280,7 +279,27 @@
     <string name="parse_hint_modify_topic">修改主题 %1$s</string>
     <string name="parse_hint_modify_post">修改主题 %1$s 的回复</string>
     <string name="notify_inbox">收件箱</string>
+    <string name="notify_outbox">发件箱</string>
     <string name="notify_notify">电波提醒</string>
+    <string name="notify_unread">未读</string>
+    <string name="notify_all">全部</string>
+    <string name="notify_clear_all">全部标为已读</string>
+    <string name="notify_cleared">已全部标为已读</string>
+    <string name="pm_title">短信</string>
+    <string name="pm_compose">发短信</string>
+    <string name="pm_reply_hint">回复短信</string>
+    <string name="pm_sent">短信已发送</string>
+    <string name="user_profile">用户主页</string>
+    <string name="mono_works">相关作品</string>
+    <string name="mono_summary">简介</string>
+    <string name="mono_infobox">详情</string>
+    <string name="mono_comments">吐槽箱</string>
+    <string name="group_title">小组</string>
+    <string name="subject_characters">全部角色</string>
+    <string name="subject_persons">制作人员</string>
+    <string name="subject_collections">收藏</string>
+    <string name="subject_tag">标签</string>
+    <string name="catalog_title">目录</string>
 
     <string name="rakuen_topic">话题</string>
     <string name="all_group">全部小组</string>

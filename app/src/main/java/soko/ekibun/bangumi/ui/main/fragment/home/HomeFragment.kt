@@ -52,7 +52,8 @@ class HomeFragment: DrawerFragment(R.layout.content_home) {
         childFragmentManager.beginTransaction()
             .replace(R.id.frame_pager, fragment, fragment.javaClass.name).commit()
         activity?.invalidateOptionsMenu()
-        (activity as? soko.ekibun.bangumi.ui.view.BaseActivity)?.updateBackCallback()
+        (activity as? soko.ekibun.bangumi.ui.main.MainActivity)?.cancelPendingExit()
+            ?: (activity as? soko.ekibun.bangumi.ui.view.BaseActivity)?.updateBackCallback()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

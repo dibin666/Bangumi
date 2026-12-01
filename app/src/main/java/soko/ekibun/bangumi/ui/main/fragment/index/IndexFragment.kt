@@ -20,6 +20,11 @@ class IndexFragment: DrawerFragment(R.layout.content_index){
         val adapter = IndexPagerAdapter(this, item_pager)
         item_pager?.adapter = adapter
         item_pager?.currentItem = savedInstanceState?.getInt("index_select_index") ?: getNowIndex()
+        item_pager?.addOnPageChangeListener(object : androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
+            override fun onPageSelected(position: Int) {
+                (activity as? soko.ekibun.bangumi.ui.main.MainActivity)?.cancelPendingExit()
+            }
+        })
         item_tabs?.setUpWithViewPager(item_pager)
 
         root_layout?.setOnApplyWindowInsetsListener { _, insets ->

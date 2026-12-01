@@ -146,6 +146,34 @@
                 android:name=".ui.topic.TopicActivity"
                 android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
         </activity>
+        <activity
+                android:name=".ui.notify.NotifyActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.pm.PmActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.pm.PmDetailActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.user.UserActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.mono.MonoActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.group.GroupActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
+        <activity
+                android:name=".ui.subject.SubjectSubActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
+        </activity>
     </application>
 
 </manifest>

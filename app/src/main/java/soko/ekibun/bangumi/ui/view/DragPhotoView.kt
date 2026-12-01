@@ -164,9 +164,27 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
         mHeight = h
     }
 
-    private var timer = Timer()
-    private var timeoutTask: TimerTask? = null
     private var longClick = false
+    private val longPressRunnable = Runnable {
+        if (!isMinScale) return@Runnable
+        longClick = true
+        mLongClickListener?.invoke()
+    }
+    private val tapRunnable = Runnable {
+        if (!isMinScale) return@Runnable
+        mTapListener?.invoke()
+    }
+
+    private fun cancelPendingCallbacks() {
+        removeCallbacks(longPressRunnable)
+        removeCallbacks(tapRunnable)
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPendingCallbacks()
+        super.onDetachedFromWindow()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
 
         val moveY = event.y
@@ -174,24 +192,32 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
         val translateX = moveX - mDownX
         val translateY = moveY - mDownY
 
+        when (event.actionMasked) {
+            MotionEvent.ACTION_CANCEL -> {
+                cancelPendingCallbacks()
+                longClick = false
+                if (isTouchEvent || mTranslateX != 0f || mTranslateY != 0f || mScale != 1f || mAlpha != 255) {
+                    isTouchEvent = false
+                    performAnimation()
+                }
+                return super.dispatchTouchEvent(event)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                cancelPendingCallbacks()
+            }
+        }
+
         if (isMinScale) {
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     onActionDown(event)
                     longClick = false
-                    timeoutTask?.cancel()
-                    timeoutTask = object : TimerTask() {
-                        override fun run() {
-                            if (!isMinScale) return
-                            this@DragPhotoView.post { mLongClickListener?.invoke() }
-                            longClick = true
-                        }
-                    }
-                    timer.schedule(timeoutTask, ViewConfiguration.getLongPressTimeout().toLong())
+                    cancelPendingCallbacks()
+                    postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (translateY != 0f || translateX != 0f) {
-                        timeoutTask?.cancel()
+                        removeCallbacks(longPressRunnable)
                     }
                     //in viewpager
                     //如果不消费事件，则不作操作
@@ -222,15 +248,10 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
                 MotionEvent.ACTION_UP ->
                     //防止下拉的时候双手缩放
                     if (event.pointerCount == 1) {
-                        timeoutTask?.cancel()
+                        removeCallbacks(longPressRunnable)
                         if (translateX == 0f && translateY == 0f && !longClick) {
-                            timeoutTask = object : TimerTask() {
-                                override fun run() {
-                                    if (!isMinScale) return
-                                    this@DragPhotoView.post { mTapListener?.invoke() }
-                                }
-                            }
-                            timer.schedule(timeoutTask, ViewConfiguration.getDoubleTapTimeout().toLong())
+                            removeCallbacks(tapRunnable)
+                            postDelayed(tapRunnable, ViewConfiguration.getDoubleTapTimeout().toLong())
                         }
 
                         if (mTranslateY > MAX_TRANSLATE_Y) {

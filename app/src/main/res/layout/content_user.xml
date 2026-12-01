@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        xmlns:tools="http://schemas.android.com/tools"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/user_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="10dp">
+
+        <com.github.siyamed.shapeimageview.CircularImageView
+                app:siBorderAlpha="0"
+                android:id="@+id/user_avatar"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:scaleType="centerCrop"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                tools:src="@drawable/err_404"
+                tools:ignore="ContentDescription"/>
+
+        <TextView
+                android:id="@+id/user_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="8dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textSize="@dimen/textSizeAppBarTitle"
+                android:textColor="?android:textColorPrimary"
+                app:layout_constraintTop_toTopOf="@+id/user_avatar"
+                app:layout_constraintStart_toEndOf="@+id/user_avatar"
+                app:layout_constraintEnd_toStartOf="@+id/btn_user_pm"
+                tools:text="User Nickname"/>
+
+        <TextView
+                android:id="@+id/user_handle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textSize="@dimen/textSizeSmall"
+                android:textColor="?android:textColorSecondary"
+                app:layout_constraintTop_toBottomOf="@+id/user_name"
+                app:layout_constraintStart_toStartOf="@+id/user_name"
+                app:layout_constraintEnd_toStartOf="@+id/btn_user_pm"
+                tools:text="@username"/>
+
+        <TextView
+                android:id="@+id/btn_user_pm"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_round_rect"
+                android:backgroundTint="?colorPrimaryForeground"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="@string/pm_compose"
+                android:textColor="@android:color/white"
+                android:textSize="@dimen/textSizeSmall"
+                android:visibility="gone"
+                app:layout_constraintTop_toTopOf="@+id/user_avatar"
+                app:layout_constraintBottom_toBottomOf="@+id/user_avatar"
+                app:layout_constraintEnd_toEndOf="parent"/>
+
+        <TextView
+                android:id="@+id/user_bio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:textSize="@dimen/textSizeSmall"
+                android:textColor="?android:textColorSecondary"
+                android:visibility="gone"
+                app:layout_constraintTop_toBottomOf="@+id/user_avatar"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                tools:text="User bio..."/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <com.google.android.material.tabs.TabLayout
+            android:id="@+id/item_tabs"
+            app:tabGravity="fill"
+            app:tabMode="fixed"
+            app:tabMaxWidth="0dp"
+            android:layout_width="match_parent"
+            app:tabSelectedTextColor="?colorAccent"
+            app:tabIndicatorHeight="2dp"
+            app:tabIndicatorColor="?colorAccent"
+            android:layout_height="44dp"/>
+
+    <androidx.viewpager.widget.ViewPager
+            android:id="@+id/item_pager"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"/>
+</LinearLayout>

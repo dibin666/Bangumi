@@ -177,18 +177,14 @@ class TimeLineAdapter(data: MutableList<TimeLine>? = null) :
                     }
                 }.show()
         }
-        //collectStar & score
-        val star = item.t?.collectStar ?: 0
-        val rateScore = item.t?.rateScore ?: 0f
-        val hasRating = star > 0 || rateScore > 0f
-        holder.itemView.item_rate_label.visibility =
-            if (hasRating && item.t?.isUserRating == true) View.VISIBLE else View.GONE
+        //collectStar & score (only shown when user actively rated)
+        val star = if (item.t?.isUserRating == true) (item.t?.collectStar ?: 0) else 0
+        val hasRating = star > 0
         holder.itemView.item_rate.visibility = if (hasRating) View.VISIBLE else View.GONE
         holder.itemView.item_rate.rating = star * 0.5f
         holder.itemView.item_rate_score.visibility = if (hasRating) View.VISIBLE else View.GONE
         if (hasRating) {
-            val displayScore = if (rateScore > 0f) rateScore else star.toFloat()
-            holder.itemView.item_rate_score.text = String.format(java.util.Locale.US, "%.2f", displayScore)
+            holder.itemView.item_rate_score.text = star.toString()
         }
         //content
         holder.itemView.item_content.visibility = if (item.t?.content.isNullOrEmpty()) View.GONE else View.VISIBLE

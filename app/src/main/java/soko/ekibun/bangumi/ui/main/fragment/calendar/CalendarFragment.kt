@@ -21,6 +21,11 @@ class CalendarFragment: DrawerFragment(R.layout.content_calendar) {
         val adapter = CalendarPagerAdapter(root_layout)
         item_pager?.adapter = adapter
         item_pager?.currentItem = savedInstanceState?.getInt("index_select_index") ?: 7
+        item_pager?.addOnPageChangeListener(object : androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
+            override fun onPageSelected(position: Int) {
+                (activity as? MainActivity)?.cancelPendingExit()
+            }
+        })
         item_tabs?.setUpWithAdapter(CalendarTabAdapter(item_pager))
 
         root_layout?.setOnApplyWindowInsetsListener { _, insets ->

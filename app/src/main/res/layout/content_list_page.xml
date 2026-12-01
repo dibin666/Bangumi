@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<soko.ekibun.bangumi.ui.view.FixSwipeRefreshLayout
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        android:id="@+id/item_swipe"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+    <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/item_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingTop="8dp"
+            android:clipToPadding="false"
+            android:overScrollMode="never"/>
+</soko.ekibun.bangumi.ui.view.FixSwipeRefreshLayout>
