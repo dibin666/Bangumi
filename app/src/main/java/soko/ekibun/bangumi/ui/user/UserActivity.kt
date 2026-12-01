@@ -113,11 +113,11 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
                         .inflate(R.layout.content_list_page, container, false)
                     timelineSwipe = pageView.item_swipe
                     timelineList = pageView.item_list
+                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
                     timelineAdapter.setEmptyView(
                         LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
                     )
                     timelineAdapter.isUseEmpty = false
-                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
                     pageView.item_list.adapter = timelineAdapter
                     pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
                     pageView.item_swipe.setOnRefreshListener { loadTimeline(refresh = true) }
@@ -138,7 +138,8 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
                         val padV = ResourceUtil.toPixels(10f)
                         setPadding(padH, padV, padH, padV)
                         setTextColor(ResourceUtil.resolveColorAttr(context, R.attr.colorAccent))
-                        setBackgroundResource(ResourceUtil.resolveDrawableRes(context, android.R.attr.selectableItemBackground))
+                        ResourceUtil.resolveDrawableRes(context, android.R.attr.selectableItemBackground)
+                            .takeIf { it != 0 }?.let { setBackgroundResource(it) }
                         setOnClickListener { showCollectionFilterMenu(this) }
                     }
                     collectionFilterLabel = filterBar
@@ -155,6 +156,7 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
                         .inflate(R.layout.content_list_page, wrapper, false)
                     collectionSwipe = pageView.item_swipe
                     collectionList = pageView.item_list
+                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
                     collectionAdapter.setEmptyView(
                         LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
                     )
@@ -162,7 +164,6 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
                     collectionAdapter.setOnItemClickListener { _, _, idx ->
                         collectionAdapter.data.getOrNull(idx)?.let { SubjectActivity.startActivity(this@UserActivity, it) }
                     }
-                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
                     pageView.item_list.adapter = collectionAdapter
                     pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
                     pageView.item_swipe.setOnRefreshListener { loadCollections(refresh = true) }

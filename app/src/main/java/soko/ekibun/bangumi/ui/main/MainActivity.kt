@@ -90,7 +90,8 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
         notifyMenu?.onClick = {
             val inbox = mainPresenter.notify?.first ?: 0
             val notify = mainPresenter.notify?.second ?: 0
-            val popup = PopupMenu(this, menuItem.actionView ?: toolbar)
+            val anchor: View = menuItem.actionView ?: toolbar
+            val popup = PopupMenu(this, anchor)
             popup.menuInflater.inflate(R.menu.list_notify, popup.menu)
             popup.menu.findItem(R.id.notify_type_inbox)?.title =
                 "${getString(R.string.notify_inbox)}${if (inbox != 0) " (+$inbox)" else ""}"

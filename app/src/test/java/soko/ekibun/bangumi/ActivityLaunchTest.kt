@@ -1,0 +1,275 @@
+package soko.ekibun.bangumi
+
+import android.app.Activity
+import android.content.Intent
+import android.view.View
+import android.widget.FrameLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import soko.ekibun.bangumi.api.bangumi.bean.MonoDetail
+import soko.ekibun.bangumi.api.bangumi.bean.NotifyItem
+import soko.ekibun.bangumi.api.bangumi.bean.PmItem
+import soko.ekibun.bangumi.api.bangumi.bean.Subject
+import soko.ekibun.bangumi.api.bangumi.bean.UserInfo
+import soko.ekibun.bangumi.ui.group.GroupActivity
+import soko.ekibun.bangumi.ui.main.MainActivity
+import soko.ekibun.bangumi.ui.mono.MonoActivity
+import soko.ekibun.bangumi.ui.notify.NotifyActivity
+import soko.ekibun.bangumi.ui.pm.PmActivity
+import soko.ekibun.bangumi.ui.pm.PmDetailActivity
+import soko.ekibun.bangumi.ui.setting.SettingsActivity
+import soko.ekibun.bangumi.ui.subject.SubjectSubActivity
+import soko.ekibun.bangumi.ui.user.UserActivity
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29], application = App::class)
+class ActivityLaunchTest {
+
+    private fun <T : Activity> launchAndLayout(clazz: Class<T>, intent: Intent): T {
+        val controller = Robolectric.buildActivity(clazz, intent).create().start().resume().visible()
+        val activity = controller.get()
+        val decor = activity.window.decorView
+        decor.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
+        )
+        decor.layout(0, 0, 1080, 1920)
+        assertNotNull(decor)
+        return activity
+    }
+
+    @Test
+    fun testLaunchNotifyActivityUnreadAndAll() {
+        val ctx = RuntimeEnvironment.application
+        val a1 = launchAndLayout(NotifyActivity::class.java, NotifyActivity.parseIntent(ctx, unreadOnly = true))
+        val rv = RecyclerView(a1).apply { layoutManager = LinearLayoutManager(a1) }
+        val adapter = NotifyActivity.NotifyAdapter(
+            mutableListOf(
+                NotifyItem(
+                    id = "1",
+                    user = UserInfo(id = 1, username = "test", nickname = "TestUser"),
+                    title = "Topic Title",
+                    href = "https://bgm.tv/group/topic/1",
+                    message = "回复了你的话题 ",
+                    message2 = "",
+                    isUnread = true
+                )
+            )
+        )
+        rv.adapter = adapter
+        val parent = FrameLayout(a1)
+        val vh = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
+        adapter.onBindViewHolder(vh, 0)
+
+        launchAndLayout(NotifyActivity::class.java, NotifyActivity.parseIntent(ctx, unreadOnly = false))
+    }
+
+    @Test
+    fun testLaunchPmActivityInboxAndOutbox() {
+        val ctx = RuntimeEnvironment.application
+        val a1 = launchAndLayout(PmActivity::class.java, PmActivity.parseIntent(ctx, PmItem.BOX_INBOX))
+        val adapter = PmActivity.PmAdapter(
+            mutableListOf(
+                PmItem(
+                    id = "1",
+                    title = "Hello",
+                    content = "Body preview",
+                    user = UserInfo(id = 2, username = "peer", nickname = "Peer"),
+                    time = "2026-12-01",
+                    isNew = true,
+                    url = "https://bgm.tv/pm/conversation/1.chii"
+                )
+            )
+        )
+        val parent = FrameLayout(a1)
+        val vh = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
+        adapter.onBindViewHolder(vh, 0)
+
+        launchAndLayout(PmActivity::class.java, PmActivity.parseIntent(ctx, PmItem.BOX_OUTBOX))
+    }
+
+    @Test
+    fun testLaunchPmDetailActivity() {
+        val ctx = RuntimeEnvironment.application
+        val a1 = launchAndLayout(
+            PmDetailActivity::class.java,
+            PmDetailActivity.parseIntent(ctx, "https://bgm.tv/pm/conversation/1.chii", "Peer")
+        )
+        val adapter = PmDetailActivity.PmMessageAdapter(
+            mutableListOf(
+                PmItem.PmMessage(isLabel = true, labelText = "Subject Line"),
+                PmItem.PmMessage(
+                    user = UserInfo(id = 2, username = "peer", nickname = "Peer"),
+                    contentHtml = "Hello <b>world</b>",
+                    time = "2026-12-01",
+                    isSelf = false
+                )
+            )
+        )
+        val parent = FrameLayout(a1)
+        val vh0 = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
+        adapter.onBindViewHolder(vh0, 0)
+        val vh1 = adapter.onCreateViewHolder(parent, adapter.getItemViewType(1))
+        adapter.onBindViewHolder(vh1, 1)
+
+        launchAndLayout(
+            PmDetailActivity::class.java,
+            PmDetailActivity.parseComposeIntent(ctx, "12345", "Peer")
+        )
+    }
+
+    @Test
+    fun testLaunchUserActivity() {
+        val ctx = RuntimeEnvironment.application
+        launchAndLayout(UserActivity::class.java, UserActivity.parseIntent(ctx, "sai", UserActivity.TAB_TIMELINE))
+        launchAndLayout(
+            UserActivity::class.java,
+            UserActivity.parseIntent(ctx, "sai", UserActivity.TAB_COLLECTION, Subject.TYPE_ANIME, "do")
+        )
+    }
+
+    @Test
+    fun testLaunchMonoActivity() {
+        val ctx = RuntimeEnvironment.application
+        val a1 = launchAndLayout(
+            MonoActivity::class.java,
+            MonoActivity.parseIntent(ctx, MonoDetail.TYPE_CHARACTER, 1)
+        )
+        val adapter = MonoActivity.MonoWorkAdapter(
+            mutableListOf(
+                MonoDetail.MonoWork(
+                    subject = Subject(id = 1, name = "Orig", name_cn = "中文名"),
+                    role = "主角"
+                )
+            )
+        )
+        val parent = FrameLayout(a1)
+        val vh = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
+        adapter.onBindViewHolder(vh, 0)
+
+        launchAndLayout(
+            MonoActivity::class.java,
+            MonoActivity.parseIntent(ctx, MonoDetail.TYPE_PERSON, 1)
+        )
+    }
+
+    @Test
+    fun testLaunchGroupActivity() {
+        val ctx = RuntimeEnvironment.application
+        launchAndLayout(GroupActivity::class.java, GroupActivity.parseIntent(ctx, "boring"))
+    }
+
+    @Test
+    fun testLaunchSubjectSubActivityAllModes() {
+        val ctx = RuntimeEnvironment.application
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseSubjectSubIntent(ctx, SubjectSubActivity.MODE_BOARD, 1)
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseSubjectSubIntent(ctx, SubjectSubActivity.MODE_REVIEWS, 1)
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseSubjectSubIntent(ctx, SubjectSubActivity.MODE_CHARACTERS, 1)
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseSubjectSubIntent(ctx, SubjectSubActivity.MODE_PERSONS, 1)
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseSubjectSubIntent(ctx, SubjectSubActivity.MODE_COLLECTIONS, 1, "collections", false)
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseTagIntent(ctx, Subject.TYPE_ANIME, "原创")
+        )
+        launchAndLayout(
+            SubjectSubActivity::class.java,
+            SubjectSubActivity.parseIndexIntent(ctx, 1)
+        )
+    }
+
+    @Test
+    fun testLaunchSettingsAndSubScreens() {
+        val ctx = RuntimeEnvironment.application
+        val root = launchAndLayout(SettingsActivity::class.java, Intent(ctx, SettingsActivity::class.java))
+        org.junit.Assert.assertFalse(root.shouldInterceptBack())
+
+        listOf(
+            "pref_calendar" to "时间表",
+            "pref_miscellaneous" to "杂项",
+            "pref_plugin" to "插件",
+            "pref_about" to "关于"
+        ).forEach { (key, titleText) ->
+            val subIntent = Intent(ctx, SettingsActivity::class.java).apply {
+                putExtra(SettingsActivity.EXTRA_PREF_SCREEN_KEY, key)
+                putExtra(SettingsActivity.EXTRA_PREF_SCREEN_TITLE, titleText)
+            }
+            val sub = launchAndLayout(SettingsActivity::class.java, subIntent)
+            org.junit.Assert.assertFalse("Settings sub-page $key must not intercept back", sub.shouldInterceptBack())
+            org.junit.Assert.assertEquals(titleText, sub.title.toString())
+        }
+    }
+
+    @Test
+    fun testLaunchMainAndOtherCoreActivities() {
+        val ctx = RuntimeEnvironment.application
+        launchAndLayout(MainActivity::class.java, Intent(ctx, MainActivity::class.java))
+        launchAndLayout(
+            soko.ekibun.bangumi.ui.search.SearchActivity::class.java,
+            Intent(ctx, soko.ekibun.bangumi.ui.search.SearchActivity::class.java)
+        )
+        launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.TopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.TopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.api.bangumi.bean.Topic("ep", 12345),
+                0
+            )
+        )
+        launchAndLayout(
+            soko.ekibun.bangumi.ui.subject.SubjectActivity::class.java,
+            soko.ekibun.bangumi.ui.subject.SubjectActivity.parseIntent(ctx, Subject(12345))
+        )
+        launchAndLayout(
+            soko.ekibun.bangumi.ui.say.SayActivity::class.java,
+            soko.ekibun.bangumi.ui.say.SayActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.api.bangumi.bean.Say(1, UserInfo(id = 1, username = "sai", nickname = "Sai"))
+            )
+        )
+    }
+
+    @Test
+    fun testDragPhotoViewPredictiveBackDrawsWithoutShrinkingBackdrop() {
+        val ctx = RuntimeEnvironment.application
+        val activity = launchAndLayout(MainActivity::class.java, Intent(ctx, MainActivity::class.java))
+        val photoView = soko.ekibun.bangumi.ui.view.DragPhotoView(activity)
+        photoView.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY)
+        )
+        photoView.layout(0, 0, 1080, 1920)
+        val bmp = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        photoView.startPredictiveBack()
+        photoView.updatePredictiveBack(0.5f, isLeftEdge = true)
+        photoView.draw(canvas)
+        photoView.cancelPredictiveBack()
+        photoView.finishPredictiveBack()
+        // Ensure view itself is not scaled — only internal canvas transform + backdrop alpha are used
+        org.junit.Assert.assertEquals(1f, photoView.scaleX, 0.001f)
+        org.junit.Assert.assertEquals(1f, photoView.scaleY, 0.001f)
+        org.junit.Assert.assertEquals(1f, photoView.alpha, 0.001f)
+    }
+}

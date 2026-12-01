@@ -82,6 +82,8 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
     private var minDragDownScale = 0.5f
     private var mAlpha = 255
     private var isAnimate = false
+    private var isPredictiveBack = false
+    private val activeAnimators = ArrayList<Animator>()
 
     //is event on PhotoView
     private var isTouchEvent = false
@@ -132,7 +134,8 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
                     animator.removeAllListeners()
                 }
 
-                override fun onAnimationCancel(animator: Animator) { /* no-op */
+                override fun onAnimationCancel(animator: Animator) {
+                    isAnimate = false
                 }
 
                 override fun onAnimationRepeat(animator: Animator) { /* no-op */
@@ -180,8 +183,46 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
         removeCallbacks(tapRunnable)
     }
 
+    private fun cancelAnimations() {
+        activeAnimators.forEach { it.cancel() }
+        activeAnimators.clear()
+        isAnimate = false
+    }
+
+    fun startPredictiveBack() {
+        cancelPendingCallbacks()
+        cancelAnimations()
+        isTouchEvent = false
+        isPredictiveBack = true
+    }
+
+    fun updatePredictiveBack(progress: Float, isLeftEdge: Boolean) {
+        val p = progress.coerceIn(0f, 1f)
+        isPredictiveBack = true
+        val direction = if (isLeftEdge) 1f else -1f
+        mScale = 1f - 0.18f * p
+        mTranslateX = direction * mWidth * 0.08f * p
+        mTranslateY = 0f
+        val fade = 1f - p
+        mAlpha = (255f * fade * fade).toInt().coerceIn(0, 255)
+        invalidate()
+    }
+
+    fun cancelPredictiveBack() {
+        if (!isPredictiveBack) return
+        isPredictiveBack = false
+        performAnimation()
+    }
+
+    fun finishPredictiveBack() {
+        cancelPendingCallbacks()
+        cancelAnimations()
+        isPredictiveBack = false
+    }
+
     override fun onDetachedFromWindow() {
         cancelPendingCallbacks()
+        cancelAnimations()
         super.onDetachedFromWindow()
     }
 
@@ -196,8 +237,8 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
             MotionEvent.ACTION_CANCEL -> {
                 cancelPendingCallbacks()
                 longClick = false
-                if (isTouchEvent || mTranslateX != 0f || mTranslateY != 0f || mScale != 1f || mAlpha != 255) {
-                    isTouchEvent = false
+                isTouchEvent = false
+                if (!isPredictiveBack && (mTranslateX != 0f || mTranslateY != 0f || mScale != 1f || mAlpha != 255)) {
                     performAnimation()
                 }
                 return super.dispatchTouchEvent(event)
@@ -299,10 +340,10 @@ class DragPhotoView @JvmOverloads constructor(context: Context, attr: AttributeS
     }
 
     private fun performAnimation() {
-        scaleAnimation.start()
-        translateXAnimation.start()
-        translateYAnimation.start()
-        alphaAnimation.start()
+        cancelAnimations()
+        val anims = listOf(scaleAnimation, translateXAnimation, translateYAnimation, alphaAnimation)
+        activeAnimators.addAll(anims)
+        anims.forEach { it.start() }
     }
 
     private fun onActionDown(event: MotionEvent) {

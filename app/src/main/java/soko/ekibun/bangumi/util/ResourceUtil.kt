@@ -73,8 +73,11 @@ object ResourceUtil{
     @ColorInt
     fun resolveColorAttr(context: Context, @AttrRes colorAttr: Int): Int {
         val resolvedAttr = resolveThemeAttr(context, colorAttr)
-        val colorRes = if (resolvedAttr.resourceId != 0) resolvedAttr.resourceId else resolvedAttr.data
-        return ContextCompat.getColor(context, colorRes)
+        return if (resolvedAttr.resourceId != 0) {
+            ContextCompat.getColor(context, resolvedAttr.resourceId)
+        } else {
+            resolvedAttr.data
+        }
     }
 
     @DrawableRes

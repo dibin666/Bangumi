@@ -69,6 +69,7 @@ class PmActivity : BaseFragmentActivity(R.layout.content_tab_pager) {
                 val pageView = LayoutInflater.from(container.context)
                     .inflate(R.layout.content_list_page, container, false)
                 val box = tabs[position].second
+                pageView.item_list.layoutManager = LinearLayoutManager(this@PmActivity)
                 val adapter = PmAdapter()
                 adapter.setEmptyView(
                     LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
@@ -87,7 +88,6 @@ class PmActivity : BaseFragmentActivity(R.layout.content_tab_pager) {
                         }
                     }
                 }
-                pageView.item_list.layoutManager = LinearLayoutManager(this@PmActivity)
                 pageView.item_list.adapter = adapter
                 pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
                 val holder = PageHolder(box, pageView.item_swipe, pageView.item_list, adapter)

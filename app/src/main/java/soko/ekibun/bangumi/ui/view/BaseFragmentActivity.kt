@@ -23,7 +23,11 @@ abstract class BaseFragmentActivity(@LayoutRes private val resId: Int? = null) :
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val view = if (resId != null) LayoutInflater.from(this).inflate(resId, layout_content) else layout_content
+        val view: View = if (resId != null) {
+            LayoutInflater.from(this).inflate(resId, layout_content)
+        } else {
+            layout_content
+        }
         onViewCreated(view)
 
         setSupportActionBar(toolbar)
@@ -42,6 +46,7 @@ abstract class BaseFragmentActivity(@LayoutRes private val resId: Int? = null) :
     }
 
     override fun setTitle(title: CharSequence?) {
-        collapsibleAppBarHelper.setTitle(title.toString(), supportActionBar?.subtitle?.toString())
+        super.setTitle(title)
+        collapsibleAppBarHelper.setTitle(title?.toString() ?: "", supportActionBar?.subtitle?.toString())
     }
 }

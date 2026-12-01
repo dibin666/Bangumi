@@ -31,67 +31,43 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
     var lastFragment: Fragment? = null
 
     override fun onPreferenceStartScreen(caller: PreferenceFragmentCompat, pref: PreferenceScreen): Boolean {
-        openPreferenceStartScreen(pref.key)
-        title = pref.title
-        return true
-    }
-
-    private fun openPreferenceStartScreen(key: String) {
-        val ft = supportFragmentManager.beginTransaction()
-        val fragment = SettingsFragment()
-        val args = Bundle()
-        args.putString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT, key)
-
-        fragment.arguments = args
-        ft.replace(R.id.layout_content, fragment, key)
-        ft.addToBackStack(key)
-        ft.commit()
-        lastFragment = fragment
-    }
-
-    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
-        super.onRestoreInstanceState(savedInstanceState)
-        val fragment = supportFragmentManager.getFragment(savedInstanceState, "settings") ?: return
-        val key = fragment.arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT) ?: ""
-        lastFragment = fragment
-        supportFragmentManager.beginTransaction().replace(R.id.layout_content, fragment, key).commit()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        lastFragment?.let {
-            try {
-                supportFragmentManager.putFragment(outState, "settings", it)
-            } catch (e: IllegalStateException) {
-                e.printStackTrace()
-            }
+        val subIntent = Intent(this, SettingsActivity::class.java).apply {
+            putExtra(EXTRA_PREF_SCREEN_KEY, pref.key)
+            putExtra(EXTRA_PREF_SCREEN_TITLE, pref.title?.toString())
         }
-
+        startActivity(subIntent)
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeModel.setTheme(applicationContext, ThemeModel.getTheme())
         super.onCreate(savedInstanceState)
 
-        intent?.getStringExtra("pref_screen_title")?.let { title = it }
+        intent?.getStringExtra(EXTRA_PREF_SCREEN_TITLE)?.takeIf { it.isNotEmpty() }?.let { title = it }
     }
 
     override fun onViewCreated(view: View) {
-        supportFragmentManager.addOnBackStackChangedListener {
-            if (supportFragmentManager.backStackEntryCount == 0)
-                setTitle(R.string.settings)
-            updateBackCallback()
+        val screenKey = intent?.getStringExtra(EXTRA_PREF_SCREEN_KEY)
+        if (supportFragmentManager.findFragmentById(R.id.layout_content) == null) {
+            val fragment = SettingsFragment().apply {
+                if (!screenKey.isNullOrEmpty()) {
+                    arguments = Bundle().apply {
+                        putString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT, screenKey)
+                    }
+                }
+            }
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.layout_content, fragment, screenKey ?: "root")
+                .commit()
+            lastFragment = fragment
+        } else {
+            lastFragment = supportFragmentManager.findFragmentById(R.id.layout_content)
         }
-        supportFragmentManager.beginTransaction().replace(R.id.layout_content, SettingsFragment()).commit()
-        intent?.getStringExtra("pref_screen_key")?.let { openPreferenceStartScreen(it) }
     }
 
-    override fun shouldInterceptBack(): Boolean {
-        return supportFragmentManager.backStackEntryCount > 0
-    }
-
-    init {
-        onBackListener = { supportFragmentManager.popBackStackImmediate() }
+    companion object {
+        const val EXTRA_PREF_SCREEN_KEY = "pref_screen_key"
+        const val EXTRA_PREF_SCREEN_TITLE = "pref_screen_title"
     }
 
     /**

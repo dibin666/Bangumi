@@ -33,6 +33,9 @@ import soko.ekibun.bangumi.util.GlideUtil
  * @constructor
  */
 class PhotoPagerAdapter(private val items: List<String>, private val thumbs: List<Drawable>?, private val onDismiss: () -> Unit) : androidx.viewpager.widget.PagerAdapter() {
+    private val photoViews = android.util.SparseArray<DragPhotoView>()
+
+    fun getPhotoView(position: Int): DragPhotoView? = photoViews.get(position)
 
     override fun instantiateItem(container: ViewGroup, position: Int): Any {
         val photoView = DragPhotoView(container.context)
@@ -56,11 +59,13 @@ class PhotoPagerAdapter(private val items: List<String>, private val thumbs: Lis
                     }.create()
             dialog.show()
         }
+        photoViews.put(position, photoView)
         container.addView(photoView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         return photoView
     }
 
     override fun destroyItem(container: ViewGroup, position: Int, `object`: Any) {
+        photoViews.remove(position)
         container.removeView((`object` as? View) ?: return)
     }
 
@@ -119,9 +124,10 @@ class PhotoPagerAdapter(private val items: List<String>, private val thumbs: Lis
                 }
             }
 
-            viewPager.adapter = PhotoPagerAdapter(items, thumbs) {
+            val adapter = PhotoPagerAdapter(items, thumbs) {
                 dismissSafely()
             }
+            viewPager.adapter = adapter
             viewPager.currentItem = index.coerceIn(0, items.lastIndex)
             dialog.setContentView(container)
 
@@ -162,33 +168,31 @@ class PhotoPagerAdapter(private val items: List<String>, private val thumbs: Lis
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val cb = object : OnBackAnimationCallback {
+                    private var activeView: DragPhotoView? = null
+
                     override fun onBackStarted(backEvent: BackEvent) {
-                        viewPager.animate().cancel()
-                        viewPager.pivotX = viewPager.width * 0.5f
-                        viewPager.pivotY = viewPager.height * 0.5f
+                        activeView = adapter.getPhotoView(viewPager.currentItem)
+                        activeView?.startPredictiveBack()
                     }
 
                     override fun onBackProgressed(backEvent: BackEvent) {
-                        val progress = backEvent.progress.coerceIn(0f, 1f)
-                        val scale = 1f - 0.16f * progress
-                        val direction = if (backEvent.swipeEdge == BackEvent.EDGE_LEFT) 1f else -1f
-                        viewPager.scaleX = scale
-                        viewPager.scaleY = scale
-                        viewPager.translationX = direction * viewPager.width * 0.08f * progress
-                        viewPager.alpha = 1f - 0.45f * progress
+                        val photoView = activeView ?: adapter.getPhotoView(viewPager.currentItem).also {
+                            activeView = it
+                        }
+                        photoView?.updatePredictiveBack(
+                            backEvent.progress,
+                            backEvent.swipeEdge == BackEvent.EDGE_LEFT
+                        )
                     }
 
                     override fun onBackCancelled() {
-                        viewPager.animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .translationX(0f)
-                            .alpha(1f)
-                            .setDuration(150L)
-                            .start()
+                        activeView?.cancelPredictiveBack()
+                        activeView = null
                     }
 
                     override fun onBackInvoked() {
+                        activeView?.finishPredictiveBack()
+                        activeView = null
                         dismissSafely()
                     }
                 }

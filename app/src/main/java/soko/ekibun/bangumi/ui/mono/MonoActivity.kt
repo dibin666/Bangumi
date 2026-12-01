@@ -119,7 +119,7 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
                 ?.apply(
                     RequestOptions.errorOf(R.drawable.err_404)
                         .placeholder(R.drawable.placeholder)
-                        .transform(CenterCrop(), RoundedCorners(mono_cover.radius))
+                        .transform(CenterCrop(), RoundedCorners(mono_cover.radius.coerceAtLeast(1)))
                 )
                 ?.into(mono_cover)
             mono_cover.setOnClickListener {
@@ -213,7 +213,7 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
                 ?.apply(
                     RequestOptions.errorOf(R.drawable.err_404)
                         .placeholder(R.drawable.placeholder)
-                        .transform(CenterCrop(), RoundedCorners(holder.itemView.item_cover.radius))
+                        .transform(CenterCrop(), RoundedCorners(holder.itemView.item_cover.radius.coerceAtLeast(1)))
                 )
                 ?.into(holder.itemView.item_cover)
         }
