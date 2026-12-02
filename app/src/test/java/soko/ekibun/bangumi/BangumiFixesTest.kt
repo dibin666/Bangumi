@@ -568,10 +568,23 @@ class BangumiFixesTest {
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/reset_password?token=abc123", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/signup/verify/123", ""))
 
+        // New topic pages route natively
+        assertEquals(
+            WebActivity.NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_RAKUEN),
+            WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/new_topic", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_GROUP, "boring"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/group/boring/new_topic", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_SUBJECT, "266455"),
+            WebActivity.resolveNativeRoute("https://bgm.tv/subject/266455/new_topic", "")
+        )
+
         // Negative guards (MUST remain null -> handled by WebView)
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/settings", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/pm/create.chii", ""))
-        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/new_topic", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/blog/create", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/group/my_topic", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/ep/874068/edit", ""))
@@ -692,7 +705,7 @@ class BangumiFixesTest {
     }
 
     @Test
-    fun testNativeAuthHtmlParsingAndPasskeyProtocol() {
+    fun testNativeAuthHtmlParsing() {
         val loginHtml = """
             <form id="loginForm" method="post" name="login" action="/FollowTheRabbit">
               <input type="hidden" name="formhash" value="b97e1403">
@@ -731,102 +744,55 @@ class BangumiFixesTest {
         assertFalse(okNotice.isError)
         assertEquals("请前往注册邮箱查收重置链接。", okNotice.message)
 
-        // Passkey options parsing -> unescaped https://bgm.tv clientDataJSON
-        val optionsJson = """{"rpId":"bgm.tv","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA","timeout":60000,"userVerification":"required"}"""
-        val req = soko.ekibun.bangumi.ui.login.PasskeyProtocol.parseRequestOptions(optionsJson)
-        assertEquals("z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA", req.challenge)
-        assertEquals(
-            """{"type":"webauthn.get","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA","origin":"https://bgm.tv","crossOrigin":false}""",
-            req.clientDataJson
-        )
-        assertTrue(req.requireUserVerification)
-
-        // Build synthetic authenticatorData: sha256("bgm.tv") + flags (UP|UV = 0x05) + 4-byte signCount
-        val rpHash = soko.ekibun.bangumi.ui.login.PasskeyProtocol.sha256("bgm.tv".toByteArray(Charsets.UTF_8))
-        val authData = ByteArray(37)
-        System.arraycopy(rpHash, 0, authData, 0, 32)
-        authData[32] = 0x05
-        val authDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(authData)
-        val credIdB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
-        val sigB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(byteArrayOf(9, 8, 7, 6, 5, 4, 3, 2))
-        val canonicalClientDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(
-            req.clientDataJson.toByteArray(Charsets.UTF_8)
-        )
-
-        // 1) Placeholder clientDataJSON restored to canonical bytes
-        val placeholderAssertion = """
-            {
-              "id": "$credIdB64",
-              "rawId": "$credIdB64",
-              "type": "public-key",
-              "response": {
-                "clientDataJSON": "<placeholder>",
-                "authenticatorData": "$authDataB64",
-                "signature": "$sigB64",
-                "userHandle": null
-              }
-            }
-        """.trimIndent()
-        val verified1 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
-            placeholderAssertion, req, "soko.ekibun.bangumi"
-        )
-        assertEquals(canonicalClientDataB64, verified1.getAsJsonObject("response").get("clientDataJSON").asString)
-
-        // 2) Provider-serialized clientDataJSON with androidPackageName restored cleanly
-        val providerClientData = """{"type":"webauthn.get","challenge":"${req.challenge}","origin":"https://bgm.tv","androidPackageName":"soko.ekibun.bangumi"}"""
-        val providerClientDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(
-            providerClientData.toByteArray(Charsets.UTF_8)
-        )
-        val providerAssertion = """
-            {
-              "id": "$credIdB64",
-              "rawId": "$credIdB64",
-              "type": "public-key",
-              "response": {
-                "clientDataJSON": "$providerClientDataB64",
-                "authenticatorData": "$authDataB64",
-                "signature": "$sigB64"
-              }
-            }
-        """.trimIndent()
-        val verified2 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
-            providerAssertion, req, "soko.ekibun.bangumi"
-        )
-        assertEquals(canonicalClientDataB64, verified2.getAsJsonObject("response").get("clientDataJSON").asString)
-
-        // 3) Reject wrong rpId in options
-        var rejectedRp = false
-        try {
-            soko.ekibun.bangumi.ui.login.PasskeyProtocol.parseRequestOptions(
-                """{"rpId":"evil.example","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA"}"""
+        assertTrue(
+            soko.ekibun.bangumi.api.bangumi.BangumiAuthSession.isCloudflareChallenge(
+                "<div class=\"cf-turnstile\"></div>"
             )
-        } catch (_: IllegalArgumentException) {
-            rejectedRp = true
-        }
-        assertTrue(rejectedRp)
+        )
+    }
 
-        // 4) Reject missing UV flag when required
-        val authDataNoUv = authData.copyOf().also { it[32] = 0x01 }
-        val noUvAssertion = """
-            {
-              "id": "$credIdB64",
-              "rawId": "$credIdB64",
-              "type": "public-key",
-              "response": {
-                "clientDataJSON": "$canonicalClientDataB64",
-                "authenticatorData": "${soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(authDataNoUv)}",
-                "signature": "$sigB64"
-              }
-            }
+    @Test
+    fun testNewTopicApiParsingAndResponse() {
+        val rakuenHtml = """
+            <div id="topicTabMain">
+              <a href="javascript:void(0)" onclick="PostTo('boring','靠谱人生茶话会','group')">靠谱人生茶话会</a>
+              <a href="javascript:void(0)" onclick="PostTo('266455','%E6%B0%B4%E6%9E%9C%E7%AF%AE%E5%AD%90','subject')">水果篮子</a>
+            </div>
+            <div id="rakuen_new_topic">
+              <form name="new_comment" method="post" action="/group/boring/topic/new">
+                <input type="hidden" name="formhash" value="abc12345">
+                <input type="submit" name="submit" value="加上去">
+              </form>
+            </div>
         """.trimIndent()
-        var rejectedUv = false
-        try {
-            soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
-                noUvAssertion, req, "soko.ekibun.bangumi"
-            )
-        } catch (_: IllegalArgumentException) {
-            rejectedUv = true
-        }
-        assertTrue(rejectedUv)
+        val parsed = soko.ekibun.bangumi.api.bangumi.NewTopicApi.parseRakuenNewTopicHtml(rakuenHtml)
+        assertFalse(parsed.needLogin)
+        assertEquals("abc12345", parsed.formhash)
+        assertEquals("加上去", parsed.submitValue)
+        assertEquals(1, parsed.groups.size)
+        assertEquals("boring", parsed.groups[0].id)
+        assertEquals("靠谱人生茶话会", parsed.groups[0].name)
+        assertEquals(1, parsed.subjects.size)
+        assertEquals("266455", parsed.subjects[0].id)
+        assertEquals("水果篮子", parsed.subjects[0].name)
+
+        val okResp = soko.ekibun.bangumi.api.bangumi.NewTopicApi.parseCreateResponse(
+            statusCode = 302,
+            locationHeader = "/group/topic/477999",
+            bodyHtml = "",
+            defaultModel = "group"
+        )
+        assertTrue(okResp.success)
+        assertEquals("group", okResp.topicModel)
+        assertEquals(477999, okResp.topicId)
+
+        val errResp = soko.ekibun.bangumi.api.bangumi.NewTopicApi.parseCreateResponse(
+            statusCode = 200,
+            locationHeader = "",
+            bodyHtml = """<div id="colunmNotice"><div class="message"><h2>呜咕，出错了</h2><p class="text">标题不能为空</p></div></div>""",
+            defaultModel = "group"
+        )
+        assertFalse(errResp.success)
+        assertEquals("标题不能为空", errResp.message)
     }
 }

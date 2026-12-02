@@ -287,7 +287,6 @@ class ActivityLaunchTest {
         )
         org.junit.Assert.assertFalse(login.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.group_password).visibility)
-        org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.group_passkey).visibility)
         org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.btn_reset_password).visibility)
         org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.btn_signup).visibility)
         org.junit.Assert.assertEquals(View.GONE, login.findViewById<View>(R.id.group_signup_extra).visibility)
@@ -301,7 +300,6 @@ class ActivityLaunchTest {
         )
         org.junit.Assert.assertFalse(reset.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.GONE, reset.findViewById<View>(R.id.group_password).visibility)
-        org.junit.Assert.assertEquals(View.GONE, reset.findViewById<View>(R.id.group_passkey).visibility)
         org.junit.Assert.assertEquals(View.VISIBLE, reset.findViewById<View>(R.id.text_reset_tip).visibility)
 
         val signup = launchAndLayout(
@@ -314,6 +312,44 @@ class ActivityLaunchTest {
         org.junit.Assert.assertFalse(signup.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.VISIBLE, signup.findViewById<View>(R.id.group_password).visibility)
         org.junit.Assert.assertEquals(View.VISIBLE, signup.findViewById<View>(R.id.group_signup_extra).visibility)
-        org.junit.Assert.assertEquals(View.GONE, signup.findViewById<View>(R.id.group_passkey).visibility)
+    }
+
+    @Test
+    fun testLaunchNewTopicActivityAllModes() {
+        val ctx = RuntimeEnvironment.application
+
+        val rakuen = launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_RAKUEN
+            )
+        )
+        org.junit.Assert.assertFalse(rakuen.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.group_target_picker).visibility)
+
+        val group = launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_GROUP,
+                "boring",
+                "靠谱人生茶话会"
+            )
+        )
+        org.junit.Assert.assertFalse(group.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.GONE, group.findViewById<View>(R.id.group_target_picker).visibility)
+
+        val subject = launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.NewTopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_SUBJECT,
+                "266455",
+                "水果篮子"
+            )
+        )
+        org.junit.Assert.assertFalse(subject.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.GONE, subject.findViewById<View>(R.id.group_target_picker).visibility)
     }
 }

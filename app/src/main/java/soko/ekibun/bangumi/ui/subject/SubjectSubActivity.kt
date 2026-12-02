@@ -303,12 +303,25 @@ class SubjectSubActivity : BaseFragmentActivity(R.layout.content_list_page) {
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        if (mode == MODE_BOARD) {
+            menu?.add(0, MENU_NEW_TOPIC, 0, R.string.new_topic_title)
+                ?.setIcon(R.drawable.ic_add)
+                ?.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        }
         menuInflater.inflate(R.menu.action_web, menu)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            MENU_NEW_TOPIC -> {
+                soko.ekibun.bangumi.ui.topic.NewTopicActivity.startSubject(
+                    this,
+                    targetId,
+                    supportActionBar?.subtitle?.toString().orEmpty()
+                )
+                return true
+            }
             R.id.action_share -> {
                 AppUtil.shareString(this, "$title $pageUrl")
                 return true
@@ -326,6 +339,7 @@ class SubjectSubActivity : BaseFragmentActivity(R.layout.content_list_page) {
     }
 
     companion object {
+        private const val MENU_NEW_TOPIC = 1002
         const val MODE_BOARD = "board"
         const val MODE_REVIEWS = "reviews"
         const val MODE_CHARACTERS = "characters"

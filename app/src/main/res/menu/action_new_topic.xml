@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+            android:id="@+id/action_new_topic_send"
+            android:icon="@drawable/ic_send"
+            android:title="@string/submit"
+            app:showAsAction="always"/>
+    <item
+            android:id="@+id/action_new_topic_web"
+            android:title="@string/new_topic_open_web"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_new_topic_refresh"
+            android:title="@string/refresh"
+            app:showAsAction="never"/>
+</menu>

@@ -315,9 +315,7 @@
     <string name="clear_history">清空历史记录</string>
     <string name="about">关于</string>
 
-    <!-- 登录 / 注册 / 重置密码 / Passkey -->
-    <string name="login_heading">登录至 Bangumi</string>
-    <string name="login_subtitle">使用 Bangumi 账号邮箱密码或 Passkey 登录</string>
+    <!-- 登录 / 注册 / 重置密码 -->
     <string name="login_email_label">Email 地址</string>
     <string name="login_email_hint">请输入注册时使用的 Email 地址</string>
     <string name="login_password_label">密码</string>
@@ -325,24 +323,18 @@
     <string name="login_show_password">显示</string>
     <string name="login_hide_password">隐藏</string>
     <string name="login_captcha_label">验证码（点击图片刷新）</string>
-    <string name="login_captcha_hint">请输入右侧验证码</string>
+    <string name="login_captcha_hint">请输入验证码</string>
     <string name="login_captcha_retry">点击重试</string>
     <string name="login_dont_remember">不保存我的登录状态</string>
-    <string name="login_or">或</string>
-    <string name="login_passkey">使用 Passkey 登录</string>
-    <string name="login_passkey_hint">支持 Android 14+ 凭据管理器（如 Bitwarden / KeePassDX）</string>
-    <string name="login_passkey_help">Passkey 使用说明</string>
     <string name="login_forgot_password">重置密码</string>
     <string name="login_signup_now">立即注册</string>
     <string name="login_web_fallback">网页登录</string>
-    <string name="login_web_fallback_link">遇到人机验证或特殊情况？切换网页登录</string>
+    <string name="login_web_fallback_link">网页登录</string>
     <string name="reset_password_title">重置密码</string>
-    <string name="reset_password_heading">重新设置 Bangumi 密码</string>
-    <string name="reset_password_subtitle">输入注册邮箱获取密码重置邮件</string>
+    <string name="reset_password_subtitle">输入注册时使用的 Email 地址获取密码重置邮件</string>
     <string name="reset_password_tip">每个 Email 24 小时内最多发送一次密码重置邮件。</string>
     <string name="reset_password_submit">重设密码</string>
     <string name="signup_title">注册会员</string>
-    <string name="signup_heading">注册成为 Bangumi 会员</string>
     <string name="signup_subtitle">管理 ACG 收藏与收视进度，分享交流（不提供资源下载与观看）</string>
     <string name="signup_password_label">设置密码</string>
     <string name="signup_password2_label">确认密码</string>
@@ -353,4 +345,16 @@
     <string name="signup_guideline_label">社区须知：Bangumi 不提供 资源下载与观看（请输入“不提供”）</string>
     <string name="signup_guideline_hint">请输入：不提供</string>
     <string name="signup_submit">注册会员</string>
+
+    <!-- 添加新讨论 -->
+    <string name="new_topic_title">添加新讨论</string>
+    <string name="new_topic_target_label">发布至</string>
+    <string name="new_topic_custom_group_hint">输入小组标识（如 boring）</string>
+    <string name="new_topic_custom_subject_hint">输入条目 ID（如 266455）</string>
+    <string name="new_topic_title_hint">请输入讨论标题</string>
+    <string name="new_topic_content_label">正文（支持 BBCode）</string>
+    <string name="new_topic_content_hint">输入讨论内容…</string>
+    <string name="new_topic_submit">发布讨论</string>
+    <string name="new_topic_posted">讨论已发布</string>
+    <string name="new_topic_open_web">在网页中发布</string>
 </resources>

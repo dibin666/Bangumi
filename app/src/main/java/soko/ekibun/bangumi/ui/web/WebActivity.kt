@@ -142,8 +142,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 "${Bangumi.SERVER}/FollowTheRabbit",
                 "${Bangumi.SERVER}/signup",
                 "${Bangumi.SERVER}/RedPill",
-                "${Bangumi.SERVER}/reset_password",
-                "${Bangumi.SERVER}/passkey"
+                "${Bangumi.SERVER}/reset_password"
             )
 
             webview.shouldOverrideUrlLoading = { _: WebView, url: String ->
@@ -260,6 +259,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             val collectionStatus: String? = null
         ) : NativeRoute()
         data class LoginRoute(val mode: String) : NativeRoute()
+        data class NewTopicRoute(val mode: String, val targetId: String = "") : NativeRoute()
     }
 
     companion object {
@@ -417,6 +417,19 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 }
             }
 
+            // Native new discussion pages (/rakuen/new_topic, /group/{id}/new_topic, /subject/{id}/new_topic)
+            if (cleanPath == "/rakuen/new_topic") {
+                return NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_RAKUEN)
+            }
+            Regex("""^/group/([^/]+)/new_topic$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { groupId ->
+                if (groupId !in reservedGroupPaths) {
+                    return NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_GROUP, groupId)
+                }
+            }
+            Regex("""^/subject/(\d+)/new_topic$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { subjectId ->
+                return NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_SUBJECT, subjectId)
+            }
+
             // Exclude edit/create/auth-subpath/settings pages so they stay in WebView
             if (cleanPath.startsWith("/login") ||
                 cleanPath.startsWith("/signup") ||
@@ -426,7 +439,6 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 cleanPath.startsWith("/erase/") ||
                 cleanPath.startsWith("/update/") ||
                 cleanPath.startsWith("/pm/create") ||
-                cleanPath == "/rakuen/new_topic" ||
                 cleanPath == "/blog/create" ||
                 cleanPath == "/index/create" ||
                 cleanPath == "/index/browser" ||
@@ -578,6 +590,9 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 )
                 is NativeRoute.LoginRoute -> soko.ekibun.bangumi.ui.login.LoginActivity.parseIntent(
                     context, route.mode
+                )
+                is NativeRoute.NewTopicRoute -> soko.ekibun.bangumi.ui.topic.NewTopicActivity.parseIntent(
+                    context, route.mode, route.targetId
                 )
                 null -> null
             }

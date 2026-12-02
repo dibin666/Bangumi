@@ -82,9 +82,9 @@ class RakuenFragment: HomeTabFragment(R.layout.fragment_rakuen){
 
     override fun onCreateOptionsMenu(menu: Menu) {
         super.onCreateOptionsMenu(menu)
-        menu.add("添加").setIcon(R.drawable.ic_add).setShowAsActionFlags(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        menu.add(R.string.new_topic_title).setIcon(R.drawable.ic_add).setShowAsActionFlags(MenuItem.SHOW_AS_ACTION_IF_ROOM)
             .setOnMenuItemClickListener {
-                context?.let { WebActivity.startActivity(it, "${Bangumi.SERVER}/rakuen/new_topic") }
+                context?.let { soko.ekibun.bangumi.ui.topic.NewTopicActivity.startRakuen(it) }
                 true
             }
     }

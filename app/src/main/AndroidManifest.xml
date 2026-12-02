@@ -7,7 +7,6 @@
 
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN"/>
 
     <application
             android:name=".App"
@@ -177,6 +176,11 @@
         </activity>
         <activity
                 android:name=".ui.login.LoginActivity"
+                android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+                android:windowSoftInputMode="adjustResize">
+        </activity>
+        <activity
+                android:name=".ui.topic.NewTopicActivity"
                 android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
                 android:windowSoftInputMode="adjustResize">
         </activity>

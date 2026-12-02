@@ -12,8 +12,6 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.brotli.BrotliInterceptor
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import org.jsoup.Jsoup
 import soko.ekibun.bangumi.util.HttpUtil
 import java.text.SimpleDateFormat
@@ -24,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Bangumi 原生账号认证接口（密码登录 / Passkey 登录 / 重置密码 / 注册）
+ * Bangumi 原生账号认证接口（密码登录 / 重置密码 / 注册）
  * 使用独立 SessionCookieJar 管理登录过程中的会话 Cookie，登录成功后统一同步到系统 CookieManager。
  */
 class BangumiAuthSession {
@@ -48,14 +46,6 @@ class BangumiAuthSession {
         val message: String = "",
         val title: String = "",
         val requiresWebFallback: Boolean = false
-    )
-
-    data class PasskeyOptionsOutcome(
-        val ok: Boolean,
-        val formhash: String = "",
-        val cookietime: Int = DEFAULT_COOKIETIME,
-        val optionsJson: String = "",
-        val error: String = ""
     )
 
     private class SessionCookieJar : CookieJar {
@@ -321,110 +311,7 @@ class BangumiAuthSession {
         }
     }
 
-    /**
-     * 拉取 Passkey 登录挑战参数。
-     * 注意：每次 Passkey 登录都从干净的 /login 会话开始，避免与验证码会话耦合导致服务端冲突。
-     */
-    suspend fun fetchPasskeyLoginOptions(dontRemember: Boolean): PasskeyOptionsOutcome = withContext(Dispatchers.IO) {
-        reset()
-        val form = fetchLoginPage()
-        if (form.isCloudflareChallenge) {
-            return@withContext PasskeyOptionsOutcome(ok = false, error = "触发了安全人机验证，请稍后重试或改用网页登录。")
-        }
-        if (form.formhash.isEmpty()) {
-            return@withContext PasskeyOptionsOutcome(ok = false, error = "获取登录页面令牌失败，请检查网络后重试。")
-        }
-        val cookietime = if (dontRemember) 0 else DEFAULT_COOKIETIME
-        val payload = JsonObject().apply {
-            addProperty("formhash", form.formhash)
-            addProperty("cookietime", cookietime)
-        }.toString()
-        val body = FormBody.Builder().add("payload", payload).build()
-        val request = Request.Builder()
-            .url("${Bangumi.SERVER}/passkey/login/options")
-            .header("User-Agent", HttpUtil.ua)
-            .header("Origin", Bangumi.SERVER)
-            .header("Referer", "${Bangumi.SERVER}/login")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .post(body)
-            .build()
-        client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                return@withContext PasskeyOptionsOutcome(ok = false, error = "获取 Passkey 登录挑战失败（HTTP ${response.code}）。")
-            }
-            try {
-                val json = JsonParser.parseString(text).asJsonObject
-                val ok = json.get("ok")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
-                val options = json.get("options")?.takeIf { it.isJsonObject }?.asJsonObject
-                if (!ok || options == null) {
-                    val err = json.get("error")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-                    return@withContext PasskeyOptionsOutcome(
-                        ok = false,
-                        error = mapPasskeyServerError(err)
-                    )
-                }
-                PasskeyOptionsOutcome(
-                    ok = true,
-                    formhash = form.formhash,
-                    cookietime = cookietime,
-                    optionsJson = options.toString()
-                )
-            } catch (_: Exception) {
-                PasskeyOptionsOutcome(ok = false, error = "Passkey 服务返回异常，请稍后再试。")
-            }
-        }
-    }
-
-    /**
-     * 向 Bangumi 提交 Passkey 断言验签，成功后会话 Cookie 将包含 chii_auth。
-     */
-    suspend fun verifyPasskeyLogin(
-        formhash: String,
-        cookietime: Int,
-        challenge: String,
-        credential: JsonObject
-    ): AuthOutcome = withContext(Dispatchers.IO) {
-        val payload = JsonObject().apply {
-            addProperty("formhash", formhash)
-            addProperty("cookietime", cookietime)
-            addProperty("challenge", challenge)
-            add("credential", credential)
-        }.toString()
-        val body = FormBody.Builder().add("payload", payload).build()
-        val request = Request.Builder()
-            .url("${Bangumi.SERVER}/passkey/login/verify")
-            .header("User-Agent", HttpUtil.ua)
-            .header("Origin", Bangumi.SERVER)
-            .header("Referer", "${Bangumi.SERVER}/login")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .post(body)
-            .build()
-        client.newCall(request).execute().use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                return@withContext AuthOutcome(success = false, message = "Passkey 验证请求失败（HTTP ${response.code}）。")
-            }
-            try {
-                val json = JsonParser.parseString(text).asJsonObject
-                val ok = json.get("ok")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
-                if (ok && hasAuthCookie()) {
-                    AuthOutcome(success = true, message = "Passkey 登录成功")
-                } else if (ok) {
-                    AuthOutcome(success = false, message = "Passkey 验证通过但未获取到登录状态，请重试。")
-                } else {
-                    val err = json.get("error")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-                    AuthOutcome(success = false, message = mapPasskeyServerError(err))
-                }
-            } catch (_: Exception) {
-                AuthOutcome(success = false, message = "Passkey 验证返回格式异常，请稍后再试。")
-            }
-        }
-    }
-
     companion object {
-        const val DEFAULT_COOKIETIME = 2592000
-
         val DEFAULT_REG_SOURCES = listOf(
             "1" to "朋友推荐",
             "2" to "搜索引擎",
@@ -499,16 +386,6 @@ class BangumiAuthSession {
             return html.contains("cf-turnstile", ignoreCase = true) ||
                 html.contains("cdn-cgi/challenge-platform", ignoreCase = true) ||
                 html.contains("Just a moment...", ignoreCase = true)
-        }
-
-        fun mapPasskeyServerError(code: String): String {
-            return when (code) {
-                "invalid_formhash" -> "页面令牌已过期，请重试。"
-                "passkey_unavailable" -> "Passkey 服务暂时不可用，请稍后再试。"
-                "passkey_invalid_response" -> "Passkey 凭据数据无效，请重试。"
-                "passkey_failed" -> "Passkey 验证未通过，请确认使用正确的账号密钥。"
-                else -> "Passkey 登录失败，请稍后再试或使用邮箱密码登录。"
-            }
         }
     }
 }

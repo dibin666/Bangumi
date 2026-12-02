@@ -134,12 +134,23 @@ class GroupActivity : BaseFragmentActivity(R.layout.content_list_page) {
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        menu?.add(0, MENU_NEW_TOPIC, 0, R.string.new_topic_title)
+            ?.setIcon(R.drawable.ic_add)
+            ?.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         menuInflater.inflate(R.menu.action_web, menu)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            MENU_NEW_TOPIC -> {
+                soko.ekibun.bangumi.ui.topic.NewTopicActivity.startGroup(
+                    this,
+                    groupId,
+                    groupInfo?.title ?: title?.toString().orEmpty()
+                )
+                return true
+            }
             R.id.action_share -> {
                 AppUtil.shareString(this, "${groupInfo?.title ?: title} $groupUrl")
                 return true
@@ -157,6 +168,7 @@ class GroupActivity : BaseFragmentActivity(R.layout.content_list_page) {
     }
 
     companion object {
+        private const val MENU_NEW_TOPIC = 1001
         private const val EXTRA_GROUP_ID = "extraGroupId"
 
         fun startActivity(context: Context, groupId: String) {
