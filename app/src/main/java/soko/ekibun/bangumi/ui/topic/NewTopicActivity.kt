@@ -3,11 +3,19 @@ package soko.ekibun.bangumi.ui.topic
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
+import android.widget.Filter
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
@@ -24,7 +32,8 @@ import soko.ekibun.bangumi.util.ResourceUtil
 
 /**
  * 原生添加新讨论页面（MD1 风格）
- * 支持：超展开选小组/条目发帖 (/rakuen/new_topic)、小组发帖 (/group/{id}/new_topic)、条目讨论版发帖 (/subject/{id}/new_topic)
+ * 支持：超展开选小组/条目发帖 (/rakuen/new_topic，含下拉选择与自动补全)、
+ * 小组发帖 (/group/{id}/new_topic)、条目讨论版发帖 (/subject/{id}/new_topic)
  */
 class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
     private val mode by lazy { intent.getStringExtra(EXTRA_MODE) ?: MODE_RAKUEN }
@@ -32,8 +41,15 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
     private val presetTargetName by lazy { intent.getStringExtra(EXTRA_TARGET_NAME).orEmpty() }
 
     private var formData = NewTopicApi.FormData()
-    private var currentTargets: List<NewTopicApi.TargetOption> = emptyList()
+    private var discoverGroups: List<NewTopicApi.TargetOption> = emptyList()
+    private var remoteSuggestions: List<NewTopicApi.TargetOption> = emptyList()
+    private var selectedTarget: NewTopicApi.TargetOption? = null
+    private var suppressTextWatcher = false
     private var isSubmitting = false
+
+    private val suggestHandler = Handler(Looper.getMainLooper())
+    private var pendingSearchRunnable: Runnable? = null
+    private lateinit var targetAdapter: TargetSuggestAdapter
 
     private val sourcePageUrl: String
         get() = when (mode) {
@@ -70,6 +86,11 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
         btn_submit_topic.setOnClickListener { submitTopic() }
 
         loadForm()
+    }
+
+    override fun onDestroy() {
+        pendingSearchRunnable?.let { suggestHandler.removeCallbacks(it) }
+        super.onDestroy()
     }
 
     override fun shouldInterceptBack(): Boolean {
@@ -120,6 +141,16 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
     private fun bindFocusLabelHighlight() {
         val accentColor = ResourceUtil.resolveColorAttr(this, R.attr.colorAccent)
         val secondaryColor = ResourceUtil.resolveColorAttr(this, android.R.attr.textColorSecondary)
+        input_target_autocomplete.setOnFocusChangeListener { _, hasFocus ->
+            label_target.setTextColor(if (hasFocus) accentColor else secondaryColor)
+            if (hasFocus) {
+                hideEmojiPanel()
+                if (mode == MODE_RAKUEN) {
+                    val q = input_target_autocomplete.text?.toString().orEmpty()
+                    updateDropdownItems(q, showDropdown = true)
+                }
+            }
+        }
         input_topic_title.setOnFocusChangeListener { _, hasFocus ->
             label_topic_title.setTextColor(if (hasFocus) accentColor else secondaryColor)
             if (hasFocus) hideEmojiPanel()
@@ -131,9 +162,186 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
     }
 
     private fun bindTargetPicker() {
-        radio_target_type.setOnCheckedChangeListener { _, _ ->
-            refreshTargetSpinner()
+        targetAdapter = TargetSuggestAdapter(this)
+        input_target_autocomplete.setAdapter(targetAdapter)
+        input_target_autocomplete.threshold = 1
+
+        input_target_autocomplete.setOnItemClickListener { _, _, position, _ ->
+            val picked = targetAdapter.getItem(position) ?: return@setOnItemClickListener
+            applySelectedTarget(picked)
+            input_target_autocomplete.dismissDropDown()
         }
+
+        input_target_autocomplete.setOnClickListener {
+            if (mode == MODE_RAKUEN) {
+                val query = if (selectedTarget != null && input_target_autocomplete.text?.toString() == selectedTarget?.name) {
+                    ""
+                } else {
+                    input_target_autocomplete.text?.toString().orEmpty()
+                }
+                updateDropdownItems(query, showDropdown = true)
+            }
+        }
+
+        btn_target_dropdown.setOnClickListener {
+            if (mode != MODE_RAKUEN) return@setOnClickListener
+            hideEmojiPanel()
+            if (input_target_autocomplete.isPopupShowing) {
+                input_target_autocomplete.dismissDropDown()
+            } else {
+                input_target_autocomplete.requestFocus()
+                updateDropdownItems("", showDropdown = true)
+            }
+        }
+
+        btn_target_clear.setOnClickListener {
+            selectedTarget = null
+            remoteSuggestions = emptyList()
+            suppressTextWatcher = true
+            input_target_autocomplete.setText("")
+            suppressTextWatcher = false
+            btn_target_clear.visibility = View.GONE
+            updateTargetHelperText()
+            updateDropdownItems("", showDropdown = true)
+            input_target_autocomplete.requestFocus()
+        }
+
+        input_target_autocomplete.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (suppressTextWatcher) return
+                val text = s?.toString().orEmpty()
+                btn_target_clear.visibility = if (text.isNotEmpty()) View.VISIBLE else View.GONE
+                if (selectedTarget != null && text.trim() != selectedTarget?.name) {
+                    selectedTarget = null
+                }
+                updateTargetHelperText()
+                updateDropdownItems(text, showDropdown = input_target_autocomplete.hasFocus())
+                scheduleRemoteAutocomplete(text.trim())
+            }
+        })
+
+        radio_target_type.setOnCheckedChangeListener { _, _ ->
+            selectedTarget = null
+            remoteSuggestions = emptyList()
+            pendingSearchRunnable?.let { suggestHandler.removeCallbacks(it) }
+            cancel { it == KEY_AUTOCOMPLETE }
+            progress_target?.visibility = View.GONE
+            suppressTextWatcher = true
+            input_target_autocomplete.setText("")
+            suppressTextWatcher = false
+            btn_target_clear.visibility = View.GONE
+            refreshTargetInputHint()
+            updateTargetHelperText()
+            updateDropdownItems("", showDropdown = false)
+        }
+
+        refreshTargetInputHint()
+        updateTargetHelperText()
+    }
+
+    private fun applySelectedTarget(option: NewTopicApi.TargetOption) {
+        selectedTarget = option
+        suppressTextWatcher = true
+        input_target_autocomplete.setText(option.name)
+        input_target_autocomplete.setSelection(option.name.length)
+        suppressTextWatcher = false
+        btn_target_clear.visibility = View.VISIBLE
+        updateTargetHelperText()
+    }
+
+    private fun refreshTargetInputHint() {
+        val type = selectedTargetType()
+        input_target_autocomplete.setHint(
+            if (type == NewTopicApi.TYPE_SUBJECT) R.string.new_topic_target_subject_autocomplete_hint
+            else R.string.new_topic_target_group_autocomplete_hint
+        )
+    }
+
+    private fun updateTargetHelperText() {
+        val type = selectedTargetType()
+        val picked = selectedTarget
+        if (picked != null && picked.type == type) {
+            text_target_selected.text = getString(R.string.new_topic_target_selected_fmt, picked.name, picked.metaLabel)
+            return
+        }
+        val count = if (type == NewTopicApi.TYPE_SUBJECT) formData.subjects.size else formData.groups.size
+        text_target_selected.text = when {
+            type == NewTopicApi.TYPE_SUBJECT && count > 0 ->
+                getString(R.string.new_topic_target_subject_ready_fmt, count)
+            type == NewTopicApi.TYPE_GROUP && count > 0 ->
+                getString(R.string.new_topic_target_group_ready_fmt, count)
+            type == NewTopicApi.TYPE_SUBJECT ->
+                getString(R.string.new_topic_target_subject_helper)
+            else ->
+                getString(R.string.new_topic_target_group_helper)
+        }
+    }
+
+    private fun currentPrimaryOptions(): List<NewTopicApi.TargetOption> {
+        return if (selectedTargetType() == NewTopicApi.TYPE_SUBJECT) formData.subjects else formData.groups
+    }
+
+    private fun currentSecondaryOptions(): List<NewTopicApi.TargetOption> {
+        return if (selectedTargetType() == NewTopicApi.TYPE_GROUP) discoverGroups else emptyList()
+    }
+
+    private fun updateDropdownItems(query: String, showDropdown: Boolean) {
+        val merged = NewTopicApi.mergeSuggestions(
+            query = query,
+            primary = currentPrimaryOptions(),
+            secondary = currentSecondaryOptions(),
+            remote = if (query.isNotBlank()) remoteSuggestions.filter { it.type == selectedTargetType() } else emptyList()
+        )
+        targetAdapter.submitList(merged)
+        if (showDropdown && merged.isNotEmpty() && !isFinishing && input_target_autocomplete.windowToken != null) {
+            input_target_autocomplete.showDropDown()
+        } else if (merged.isEmpty()) {
+            input_target_autocomplete.dismissDropDown()
+        }
+    }
+
+    private fun scheduleRemoteAutocomplete(query: String) {
+        pendingSearchRunnable?.let { suggestHandler.removeCallbacks(it) }
+        cancel { it == KEY_AUTOCOMPLETE }
+        if (query.isEmpty()) {
+            remoteSuggestions = emptyList()
+            progress_target?.visibility = View.GONE
+            return
+        }
+        val type = selectedTargetType()
+        val runnable = Runnable {
+            if (isFinishing) return@Runnable
+            progress_target?.visibility = View.VISIBLE
+            subscribe(
+                key = KEY_AUTOCOMPLETE,
+                onError = {
+                    progress_target?.visibility = View.GONE
+                }
+            ) {
+                val results = if (type == NewTopicApi.TYPE_SUBJECT) {
+                    NewTopicApi.searchSubjectSuggestions(query)
+                } else {
+                    if (discoverGroups.isEmpty()) {
+                        discoverGroups = NewTopicApi.fetchDiscoverGroups()
+                    }
+                    val localMatches = NewTopicApi.mergeSuggestions(query, formData.groups, discoverGroups)
+                    if (localMatches.any { it.id.equals(query, ignoreCase = true) || it.name.equals(query, ignoreCase = true) }) {
+                        emptyList()
+                    } else {
+                        listOfNotNull(NewTopicApi.lookupGroupBySlug(query))
+                    }
+                }
+                progress_target?.visibility = View.GONE
+                if (selectedTargetType() != type) return@subscribe
+                if (input_target_autocomplete.text?.toString()?.trim() != query) return@subscribe
+                remoteSuggestions = results
+                updateDropdownItems(query, showDropdown = input_target_autocomplete.hasFocus())
+            }
+        }
+        pendingSearchRunnable = runnable
+        suggestHandler.postDelayed(runnable, 300L)
     }
 
     private fun bindEditorToolbar() {
@@ -206,26 +414,6 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
         }
     }
 
-    private fun refreshTargetSpinner() {
-        val type = selectedTargetType()
-        val list = if (type == NewTopicApi.TYPE_SUBJECT) formData.subjects else formData.groups
-        currentTargets = list
-        if (list.isNotEmpty()) {
-            spinner_target.visibility = View.VISIBLE
-            input_custom_target.visibility = View.GONE
-            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, list.map { it.name })
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            spinner_target.adapter = adapter
-        } else {
-            spinner_target.visibility = View.GONE
-            input_custom_target.visibility = View.VISIBLE
-            input_custom_target.setHint(
-                if (type == NewTopicApi.TYPE_SUBJECT) R.string.new_topic_custom_subject_hint
-                else R.string.new_topic_custom_group_hint
-            )
-        }
-    }
-
     private fun showStatusBanner(msg: String?) {
         if (msg.isNullOrBlank()) {
             new_topic_status_banner.visibility = View.GONE
@@ -251,7 +439,10 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
             onError = {
                 progress_target?.visibility = View.GONE
                 showStatusBanner("加载发帖页面失败，请检查网络或点击右上角刷新重试。")
-                if (mode == MODE_RAKUEN) refreshTargetSpinner()
+                if (mode == MODE_RAKUEN) {
+                    updateTargetHelperText()
+                    updateDropdownItems(input_target_autocomplete.text?.toString().orEmpty(), showDropdown = false)
+                }
             }
         ) {
             val data = when (mode) {
@@ -280,9 +471,25 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
                 if (data.groups.isEmpty() && data.subjects.isNotEmpty()) {
                     radio_target_subject.isChecked = true
                 }
-                refreshTargetSpinner()
+                refreshTargetInputHint()
+                updateTargetHelperText()
+                updateDropdownItems(input_target_autocomplete.text?.toString().orEmpty(), showDropdown = false)
+                preloadDiscoverGroups()
             } else if (data.pageTitle.isNotEmpty()) {
                 collapsibleAppBarHelper.setTitle(getString(R.string.new_topic_title), data.pageTitle)
+            }
+        }
+    }
+
+    private fun preloadDiscoverGroups() {
+        if (discoverGroups.isNotEmpty()) return
+        subscribe(key = KEY_DISCOVER_GROUPS, onError = {}) {
+            discoverGroups = NewTopicApi.fetchDiscoverGroups()
+            if (selectedTargetType() == NewTopicApi.TYPE_GROUP) {
+                updateDropdownItems(
+                    input_target_autocomplete.text?.toString().orEmpty(),
+                    showDropdown = input_target_autocomplete.isPopupShowing
+                )
             }
         }
     }
@@ -290,23 +497,23 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
     private fun submitTopic() {
         if (isSubmitting) return
         val type = selectedTargetType()
+        val allCandidates = currentPrimaryOptions() + currentSecondaryOptions() + remoteSuggestions
         val targetId = when (mode) {
             MODE_GROUP, MODE_SUBJECT -> presetTargetId
-            else -> {
-                if (currentTargets.isNotEmpty()) {
-                    val idx = spinner_target.selectedItemPosition.coerceIn(0, currentTargets.size - 1)
-                    currentTargets[idx].id
-                } else {
-                    input_custom_target.text?.toString()?.trim().orEmpty()
-                }
-            }
+            else -> NewTopicApi.resolveTargetId(
+                rawInput = input_target_autocomplete.text?.toString().orEmpty(),
+                type = type,
+                selected = selectedTarget,
+                candidates = allCandidates
+            )
         }
         val topicTitle = input_topic_title.text?.toString()?.trim().orEmpty()
         val topicContent = input_topic_content.text?.toString()?.trim().orEmpty()
 
         when {
             targetId.isEmpty() -> {
-                showStatusBanner(if (type == NewTopicApi.TYPE_SUBJECT) "请选择或输入目标条目 ID" else "请选择或输入目标小组标识")
+                showStatusBanner(if (type == NewTopicApi.TYPE_SUBJECT) "请选择或搜索目标条目" else "请选择或输入目标小组")
+                input_target_autocomplete.requestFocus()
                 return
             }
             topicTitle.isEmpty() -> {
@@ -371,6 +578,48 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
         }
     }
 
+    private class TargetSuggestAdapter(context: Context) :
+        ArrayAdapter<NewTopicApi.TargetOption>(context, R.layout.item_target_dropdown, ArrayList()) {
+
+        private val items = ArrayList<NewTopicApi.TargetOption>()
+
+        fun submitList(newItems: List<NewTopicApi.TargetOption>) {
+            items.clear()
+            items.addAll(newItems)
+            notifyDataSetChanged()
+        }
+
+        override fun getCount(): Int = items.size
+
+        override fun getItem(position: Int): NewTopicApi.TargetOption? = items.getOrNull(position)
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val view = convertView ?: LayoutInflater.from(context)
+                .inflate(R.layout.item_target_dropdown, parent, false)
+            val item = items.getOrNull(position)
+            view.findViewById<TextView>(R.id.dropdown_title).text = item?.name.orEmpty()
+            view.findViewById<TextView>(R.id.dropdown_subtitle).text = item?.metaLabel.orEmpty()
+            return view
+        }
+
+        override fun getFilter(): Filter = object : Filter() {
+            override fun performFiltering(constraint: CharSequence?): FilterResults {
+                return FilterResults().apply {
+                    values = ArrayList(items)
+                    count = items.size
+                }
+            }
+
+            override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                notifyDataSetChanged()
+            }
+
+            override fun convertResultToString(resultValue: Any?): CharSequence {
+                return (resultValue as? NewTopicApi.TargetOption)?.name ?: resultValue?.toString().orEmpty()
+            }
+        }
+    }
+
     companion object {
         const val EXTRA_MODE = "new_topic_mode"
         const val EXTRA_TARGET_ID = "new_topic_target_id"
@@ -381,6 +630,8 @@ class NewTopicActivity : BaseFragmentActivity(R.layout.activity_new_topic) {
         const val MODE_SUBJECT = "subject"
 
         private const val KEY_LOAD = "new_topic_load"
+        private const val KEY_DISCOVER_GROUPS = "new_topic_discover_groups"
+        private const val KEY_AUTOCOMPLETE = "new_topic_autocomplete"
         private const val KEY_SUBMIT = "new_topic_submit"
 
         fun parseIntent(

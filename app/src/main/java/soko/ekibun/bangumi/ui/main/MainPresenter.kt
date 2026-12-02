@@ -23,6 +23,7 @@ import soko.ekibun.bangumi.api.bangumi.bean.Subject
 import soko.ekibun.bangumi.api.bangumi.bean.UserInfo
 import soko.ekibun.bangumi.api.github.Github
 import soko.ekibun.bangumi.api.github.bean.BangumiCalendarItem
+import soko.ekibun.bangumi.model.TinyGrailManager
 import soko.ekibun.bangumi.model.UserModel
 import soko.ekibun.bangumi.ui.main.fragment.calendar.CalendarAdapter
 import soko.ekibun.bangumi.ui.web.WebActivity
@@ -78,6 +79,7 @@ class MainPresenter(private val context: MainActivity) {
     }
 
     var lastUser: UserInfo? = UserInfo(username = "/")
+    private var syncedGadgetsForUser: String? = null
     private fun updateUser(user: UserInfo?) {
         Log.v("updateUser", "${lastUser?.username}->${user?.username}")
         if (lastUser?.username != user?.username) {
@@ -87,6 +89,16 @@ class MainPresenter(private val context: MainActivity) {
         lastUser = user
         context.nav_view.menu.findItem(R.id.nav_logout).isVisible = user != null
         userView.setUser(user)
+        val uname = user?.username
+        if (uname.isNullOrEmpty()) {
+            syncedGadgetsForUser = null
+            TinyGrailManager.onUserLoggedOut()
+        } else if (syncedGadgetsForUser != uname) {
+            syncedGadgetsForUser = uname
+            context.subscribe(key = GADGET_SYNC_CALL, onError = {}) {
+                TinyGrailManager.syncFromServer()
+            }
+        }
     }
 
     var switchUser: UserInfo? = null
@@ -261,6 +273,7 @@ class MainPresenter(private val context: MainActivity) {
     companion object {
         const val COLLECTION_CALL = "bangumi_collection"
         const val CALENDAR_CALL = "bangumi_calendar"
+        const val GADGET_SYNC_CALL = "bangumi_gadget_sync"
 
         const val CALENDAR_CACHE_KEY = "calendar"
     }

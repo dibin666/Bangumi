@@ -24,7 +24,9 @@ import soko.ekibun.bangumi.App
 import soko.ekibun.bangumi.BuildConfig
 import soko.ekibun.bangumi.R
 import soko.ekibun.bangumi.api.bangumi.Bangumi
+import soko.ekibun.bangumi.model.TinyGrailManager
 import soko.ekibun.bangumi.ui.search.SearchActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity
 import soko.ekibun.bangumi.ui.view.BaseActivity
 import soko.ekibun.bangumi.ui.view.NotifyActionProvider
 import soko.ekibun.bangumi.ui.web.WebActivity
@@ -43,6 +45,10 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
         pendingExit = false
         updateBackCallback()
     }
+    private val tinyGrailStateListener: () -> Unit = {
+        mainPresenter.drawerView.updateTinyGrailVisibility()
+        invalidateOptionsMenu()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +57,7 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
             AppUtil.checkUpdate(this)
 
         mainPresenter.updateConfiguration()
+        TinyGrailManager.addListener(tinyGrailStateListener)
         drawer_layout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerOpened(drawerView: View) {
                 nav_view.translationX = 0f
@@ -62,6 +69,12 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
                 updateBackCallback()
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainPresenter.drawerView.updateTinyGrailVisibility()
+        invalidateOptionsMenu()
     }
 
     fun cancelPendingExit() {
@@ -76,6 +89,7 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
     }
 
     override fun onDestroy() {
+        TinyGrailManager.removeListener(tinyGrailStateListener)
         exitHandler.removeCallbacks(resetExitRunnable)
         super.onDestroy()
     }
@@ -83,6 +97,7 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
     var notifyMenu: NotifyActionProvider? = null
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.action_main, menu)
+        menu.findItem(R.id.action_tinygrail)?.isVisible = TinyGrailManager.isEnabled()
 
         val menuItem = menu.findItem(R.id.action_notify)
         notifyMenu = MenuItemCompat.getActionProvider(menuItem) as? NotifyActionProvider
@@ -198,6 +213,7 @@ class MainActivity : BaseActivity(R.layout.activity_main) {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.action_tinygrail -> TinyGrailActivity.startActivity(this)
             R.id.action_search -> SearchActivity.startActivity(this)
         }
         return super.onOptionsItemSelected(item)

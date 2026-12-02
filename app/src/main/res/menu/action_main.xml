@@ -2,6 +2,12 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
       xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <item android:id="@+id/action_tinygrail"
+          android:orderInCategory="1"
+          android:icon="@drawable/ic_tinygrail"
+          android:title="@string/tinygrail_my_title"
+          android:visible="false"
+          app:showAsAction="ifRoom"/>
     <item android:id="@+id/action_notify"
           android:orderInCategory="1"
           app:actionProviderClass="soko.ekibun.bangumi.ui.view.NotifyActionProvider"

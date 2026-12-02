@@ -260,6 +260,8 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
         ) : NativeRoute()
         data class LoginRoute(val mode: String) : NativeRoute()
         data class NewTopicRoute(val mode: String, val targetId: String = "") : NativeRoute()
+        object GadgetsRoute : NativeRoute()
+        object TinyGrailRoute : NativeRoute()
     }
 
     companion object {
@@ -390,7 +392,11 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             "topic", "my_topic", "my_reply", "discover", "mine", "all", "new_topic", "category"
         )
 
-        internal fun resolveNativeRoute(page: String?, openUrl: String): NativeRoute? {
+        internal fun resolveNativeRoute(
+            page: String?,
+            openUrl: String,
+            tinyGrailEnabled: Boolean = soko.ekibun.bangumi.model.TinyGrailManager.isEnabled()
+        ): NativeRoute? {
             val url = page?.split("#")?.get(0) // 去掉post
             val rakuen = getRakuen(url)
             if (url == null || url.isEmpty() ||
@@ -428,6 +434,23 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             }
             Regex("""^/subject/(\d+)/new_topic$""").matchEntire(cleanPath)?.groupValues?.getOrNull(1)?.let { subjectId ->
                 return NativeRoute.NewTopicRoute(soko.ekibun.bangumi.ui.topic.NewTopicActivity.MODE_SUBJECT, subjectId)
+            }
+
+            // Native Bangumi Gadgets management page (/settings/gadgets)
+            if (cleanPath == "/settings/gadgets") {
+                return NativeRoute.GadgetsRoute
+            }
+
+            // Native TinyGrail pages (/rakuen/home, tinygrail.com excluding OAuth callback)
+            val urlHost = host(url).orEmpty()
+            if (cleanPath == "/rakuen/home" && tinyGrailEnabled) {
+                return NativeRoute.TinyGrailRoute
+            }
+            if (urlHost.contains("tinygrail.com") &&
+                !cleanPath.startsWith("/api/") &&
+                tinyGrailEnabled
+            ) {
+                return NativeRoute.TinyGrailRoute
             }
 
             // Exclude edit/create/auth-subpath/settings pages so they stay in WebView
@@ -594,6 +617,8 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 is NativeRoute.NewTopicRoute -> soko.ekibun.bangumi.ui.topic.NewTopicActivity.parseIntent(
                     context, route.mode, route.targetId
                 )
+                is NativeRoute.GadgetsRoute -> soko.ekibun.bangumi.ui.gadget.GadgetActivity.parseIntent(context)
+                is NativeRoute.TinyGrailRoute -> soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity.parseIntent(context)
                 null -> null
             }
         }

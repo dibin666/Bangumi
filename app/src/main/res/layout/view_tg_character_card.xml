@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        android:id="@+id/tg_embed_root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="6dp">
+
+    <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#1F888888"/>
+
+    <!-- 折叠标题栏 -->
+    <LinearLayout
+            android:id="@+id/tg_embed_header"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+        <TextView
+                android:id="@+id/tg_embed_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/tinygrail_title"
+                android:textAppearance="@android:style/TextAppearance.Material.Subhead"
+                android:textColor="?colorAccent"
+                android:textStyle="bold"/>
+
+        <TextView
+                android:id="@+id/tg_embed_refresh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:paddingStart="8dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp"
+                android:text="@string/refresh"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="12sp"/>
+
+        <TextView
+                android:id="@+id/tg_embed_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:paddingStart="8dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="4dp"
+                android:text="@string/tinygrail_collapse_tag"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="12sp"/>
+    </LinearLayout>
+
+    <!-- 可折叠内容卡片（MD1 扁平边框风格） -->
+    <LinearLayout
+            android:id="@+id/tg_embed_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_md1_captcha"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+        <TextView
+                android:id="@+id/tg_embed_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/tinygrail_loading"
+                android:textColor="?android:textColorSecondary"
+                android:textSize="13sp"/>
+
+        <LinearLayout
+                android:id="@+id/tg_embed_metrics_box"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+            <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                <TextView
+                        android:id="@+id/tg_embed_price"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?android:textColorPrimary"
+                        android:textSize="18sp"
+                        android:textStyle="bold"/>
+
+                <TextView
+                        android:id="@+id/tg_embed_change"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_round_rect"
+                        android:paddingStart="6dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@android:color/white"
+                        android:textSize="11sp"
+                        android:textStyle="bold"/>
+
+                <TextView
+                        android:id="@+id/tg_embed_level"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_round_rect"
+                        android:backgroundTint="@color/colorTransAccent"
+                        android:paddingStart="6dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="?colorAccent"
+                        android:textSize="11sp"/>
+            </LinearLayout>
+
+            <TextView
+                    android:id="@+id/tg_embed_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="?android:textColorSecondary"
+                    android:textSize="12sp"/>
+
+            <ProgressBar
+                    android:id="@+id/tg_embed_ico_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:layout_marginTop="6dp"
+                    android:max="100"
+                    android:progressTint="?colorAccent"
+                    android:visibility="gone"/>
+
+            <TextView
+                    android:id="@+id/tg_embed_user_holding"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="?colorAccent"
+                    android:textSize="12sp"
+                    android:visibility="gone"/>
+        </LinearLayout>
+
+        <!-- MD1 快捷操作按钮行 -->
+        <LinearLayout
+                android:id="@+id/tg_embed_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+            <TextView
+                    android:id="@+id/tg_embed_btn_trade"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_md1_button"
+                    android:gravity="center"
+                    android:text="@string/tinygrail_action_trade"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:textStyle="bold"/>
+
+            <TextView
+                    android:id="@+id/tg_embed_btn_temples"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_md1_captcha"
+                    android:gravity="center"
+                    android:text="@string/tinygrail_action_temples"
+                    android:textColor="?android:textColorPrimary"
+                    android:textSize="12sp"/>
+
+            <TextView
+                    android:id="@+id/tg_embed_btn_hub"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_md1_captcha"
+                    android:gravity="center"
+                    android:text="@string/tinygrail_my_title"
+                    android:textColor="?colorAccent"
+                    android:textSize="12sp"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

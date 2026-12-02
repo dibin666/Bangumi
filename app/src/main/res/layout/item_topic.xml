@@ -58,6 +58,23 @@
             android:layout_marginLeft="4dp"
             tools:text="Group Name"
             app:layout_constraintLeft_toRightOf="@+id/item_time"
+            app:layout_constraintRight_toLeftOf="@+id/item_tinygrail_badge"
+            app:layout_constraintBaseline_toBaselineOf="@+id/item_time"/>
+
+    <TextView
+            android:id="@+id/item_tinygrail_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_round_rect"
+            android:backgroundTint="@color/colorTransAccent"
+            android:paddingStart="6dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="1dp"
+            android:textColor="?colorAccent"
+            android:textSize="11sp"
+            android:visibility="gone"
             app:layout_constraintRight_toRightOf="parent"
             app:layout_constraintBaseline_toBaselineOf="@+id/item_time"/>
 

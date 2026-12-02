@@ -21,7 +21,9 @@ import soko.ekibun.bangumi.api.bangumi.Bangumi
 import soko.ekibun.bangumi.api.bangumi.bean.Images
 import soko.ekibun.bangumi.api.bangumi.bean.MonoDetail
 import soko.ekibun.bangumi.api.bangumi.bean.Topic
+import soko.ekibun.bangumi.model.TinyGrailManager
 import soko.ekibun.bangumi.ui.subject.SubjectActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailCharacterCardHelper
 import soko.ekibun.bangumi.ui.topic.PhotoPagerAdapter
 import soko.ekibun.bangumi.ui.topic.TopicActivity
 import soko.ekibun.bangumi.ui.view.BaseFragmentActivity
@@ -38,6 +40,7 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
     private val monoId by lazy { intent.getIntExtra(EXTRA_ID, 0) }
     private var detail: MonoDetail? = null
     private val worksAdapter = MonoWorkAdapter()
+    private var tinyGrailCard: TinyGrailCharacterCardHelper? = null
 
     private val monoUrl get() = "${Bangumi.SERVER}/$monoType/$monoId"
     private val topicModel get() = if (monoType == MonoDetail.TYPE_CHARACTER) "crt" else "prsn"
@@ -70,7 +73,10 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
             TopicActivity.startActivity(this, Topic(topicModel, monoId, title = detail?.displayName))
         }
 
-        item_swipe.setOnRefreshListener { loadDetail() }
+        item_swipe.setOnRefreshListener {
+            loadDetail()
+            refreshTinyGrailCard()
+        }
 
         val scrollPaddingBottom = mono_scroll.paddingBottom
         view.setOnApplyWindowInsetsListener { _, insets ->
@@ -84,6 +90,31 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
         }
 
         loadDetail()
+        refreshTinyGrailCard()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshTinyGrailCard()
+    }
+
+    private fun refreshTinyGrailCard() {
+        if (monoType != MonoDetail.TYPE_CHARACTER || monoId <= 0 || !TinyGrailManager.isEnabled()) {
+            mono_tinygrail_container?.visibility = View.GONE
+            return
+        }
+        mono_tinygrail_container?.visibility = View.VISIBLE
+        val helper = tinyGrailCard ?: TinyGrailCharacterCardHelper.inflate(
+            activity = this,
+            parent = mono_tinygrail_container,
+            characterId = monoId,
+            isTopicPage = false
+        ).also {
+            mono_tinygrail_container.removeAllViews()
+            mono_tinygrail_container.addView(it.rootView)
+            tinyGrailCard = it
+        }
+        helper.load()
     }
 
     private fun loadDetail() {
@@ -179,6 +210,7 @@ class MonoActivity : BaseFragmentActivity(R.layout.content_mono) {
             }
             R.id.action_refresh -> {
                 loadDetail()
+                refreshTinyGrailCard()
                 return true
             }
             R.id.action_open -> {

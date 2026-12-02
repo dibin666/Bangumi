@@ -14,6 +14,8 @@ import kotlinx.android.synthetic.main.activity_main.nav_view
 import kotlinx.android.synthetic.main.activity_main.root_layout
 import kotlinx.android.synthetic.main.activity_main.toolbar
 import soko.ekibun.bangumi.R
+import soko.ekibun.bangumi.model.TinyGrailManager
+import soko.ekibun.bangumi.ui.gadget.GadgetActivity
 import soko.ekibun.bangumi.ui.main.fragment.DrawerFragment
 import soko.ekibun.bangumi.ui.main.fragment.calendar.CalendarFragment
 import soko.ekibun.bangumi.ui.main.fragment.history.HistoryFragment
@@ -21,6 +23,7 @@ import soko.ekibun.bangumi.ui.main.fragment.home.HomeFragment
 import soko.ekibun.bangumi.ui.main.fragment.index.IndexFragment
 import soko.ekibun.bangumi.ui.search.SearchActivity
 import soko.ekibun.bangumi.ui.setting.SettingsActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity
 
 /**
  * 抽屉
@@ -70,6 +73,8 @@ class DrawerView(private val context: MainActivity, onLogout: () -> Unit) {
             select(it.itemId)
         else {
             when (it.itemId) {
+                R.id.nav_tinygrail -> TinyGrailActivity.startActivity(context)
+                R.id.nav_gadgets -> GadgetActivity.startActivity(context)
                 R.id.nav_search -> SearchActivity.startActivity(context)
                 R.id.nav_setting -> context.startActivity(Intent(context, SettingsActivity::class.java))
                 R.id.nav_logout -> onLogout()
@@ -78,10 +83,15 @@ class DrawerView(private val context: MainActivity, onLogout: () -> Unit) {
         true
     }
 
+    fun updateTinyGrailVisibility() {
+        context.nav_view.menu.findItem(R.id.nav_tinygrail)?.isVisible = TinyGrailManager.isEnabled()
+    }
+
     init {
         context.nav_view.setNavigationItemSelectedListener {
             navigationItemSelectedListener(it)
         }
+        updateTinyGrailVisibility()
         select(checkedId)
     }
 

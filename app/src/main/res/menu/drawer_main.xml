@@ -25,6 +25,17 @@
     <group android:id="@+id/group2">
         <item
                 android:orderInCategory="2"
+                android:id="@+id/nav_tinygrail"
+                android:icon="@drawable/ic_tinygrail"
+                android:title="@string/tinygrail_my_title"
+                android:visible="false"/>
+        <item
+                android:orderInCategory="2"
+                android:id="@+id/nav_gadgets"
+                android:icon="@drawable/ic_widgets"
+                android:title="@string/gadgets_title"/>
+        <item
+                android:orderInCategory="2"
                 android:id="@+id/nav_search"
                 android:icon="@drawable/ic_search"
                 android:title="@string/search"/>

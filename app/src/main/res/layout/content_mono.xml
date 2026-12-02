@@ -83,6 +83,12 @@
                         app:layout_constraintVertical_bias="1.0"/>
             </androidx.constraintlayout.widget.ConstraintLayout>
 
+            <FrameLayout
+                    android:id="@+id/mono_tinygrail_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"/>
+
             <TextView
                     android:id="@+id/mono_summary_label"
                     android:layout_width="match_parent"

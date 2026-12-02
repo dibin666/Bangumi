@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/gadget_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+    <!-- MD1 顶部筛选搜索栏 -->
+    <LinearLayout
+            android:id="@+id/gadget_filter_bar"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="12dp">
+
+        <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:tint="?android:textColorSecondary"
+                android:tintMode="src_in"
+                app:srcCompat="@drawable/ic_search"
+                android:contentDescription="@string/search"/>
+
+        <soko.ekibun.bangumi.ui.view.CleanableEditText
+                android:id="@+id/input_gadget_filter"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/gadget_filter_hint"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textColor="?android:textColorPrimary"
+                android:textSize="14sp"/>
+    </LinearLayout>
+
+    <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#1F888888"/>
+
+    <!-- 状态提示条 -->
+    <TextView
+            android:id="@+id/gadget_status_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/colorTransAccent"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="10dp"
+            android:textColor="?colorAccent"
+            android:textSize="13sp"
+            android:visibility="gone"/>
+
+    <soko.ekibun.bangumi.ui.view.FixSwipeRefreshLayout
+            android:id="@+id/item_swipe"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/item_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingTop="4dp"
+                android:paddingBottom="16dp"/>
+    </soko.ekibun.bangumi.ui.view.FixSwipeRefreshLayout>
+</LinearLayout>

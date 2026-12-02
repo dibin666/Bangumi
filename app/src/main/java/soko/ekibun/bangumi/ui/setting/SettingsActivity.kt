@@ -14,11 +14,17 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreference
+import android.widget.Toast
 import soko.ekibun.bangumi.App
 import soko.ekibun.bangumi.BuildConfig
 import soko.ekibun.bangumi.R
 import soko.ekibun.bangumi.api.github.Github
 import soko.ekibun.bangumi.model.ThemeModel
+import soko.ekibun.bangumi.model.TinyGrailManager
+import soko.ekibun.bangumi.ui.gadget.GadgetActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailAuthDialog
 import soko.ekibun.bangumi.ui.view.BaseActivity
 import soko.ekibun.bangumi.ui.view.BaseFragmentActivity
 import soko.ekibun.bangumi.ui.web.WebActivity
@@ -94,6 +100,16 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
         }
 
         override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+            when (key) {
+                TinyGrailManager.PREF_ENABLED -> {
+                    val enabled = sharedPreferences?.getBoolean(TinyGrailManager.PREF_ENABLED, false) ?: false
+                    TinyGrailManager.setManualEnabled(enabled)
+                }
+                TinyGrailManager.PREF_AUTO_DETECT -> {
+                    val autoDetect = sharedPreferences?.getBoolean(TinyGrailManager.PREF_AUTO_DETECT, true) ?: true
+                    TinyGrailManager.setAutoDetectEnabled(autoDetect)
+                }
+            }
             updatePreference()
             if (key == "pref_dark_mode") {
                 activity?.let { ctx ->
@@ -119,6 +135,22 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
             findPreference<Preference>("check_update")?.isVisible = BuildConfig.AUTO_UPDATES
             findPreference<Preference>("check_update_now")?.summary =
                 "${BuildConfig.VERSION_NAME}-${BuildConfig.VERSION_CODE} (${BuildConfig.FLAVOR})"
+            val gadgetCount = TinyGrailManager.getLastSyncedGadgetCount()
+            val gadgetSummary = if (gadgetCount >= 0) {
+                "已启用 $gadgetCount 个超合金组件"
+            } else {
+                getString(R.string.gadgets_pref_summary)
+            }
+            findPreference<Preference>("open_gadgets_manager")?.summary = gadgetSummary
+            findPreference<Preference>("open_gadgets_from_tg")?.summary = gadgetSummary
+            findPreference<Preference>("pref_tinygrail")?.summary = TinyGrailManager.getStatusSummary()
+            findPreference<SwitchPreference>(TinyGrailManager.PREF_ENABLED)?.let { sw ->
+                sw.isChecked = TinyGrailManager.isEnabled()
+                sw.summary = TinyGrailManager.getStatusSummary()
+            }
+            findPreference<SwitchPreference>(TinyGrailManager.PREF_AUTO_DETECT)?.isChecked =
+                TinyGrailManager.isAutoDetectEnabled()
+            findPreference<Preference>("open_my_tinygrail")?.isEnabled = TinyGrailManager.isEnabled()
         }
 
         override fun onResume() {
@@ -135,6 +167,21 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
 
         override fun onPreferenceTreeClick(preference: Preference?): Boolean {
             when (preference?.key) {
+                "open_gadgets_manager", "open_gadgets_from_tg" -> activity?.let {
+                    GadgetActivity.startActivity(it)
+                    return true
+                }
+                "open_my_tinygrail" -> activity?.let {
+                    TinyGrailActivity.startActivity(it)
+                    return true
+                }
+                "tinygrail_auth_action" -> activity?.let { act ->
+                    TinyGrailAuthDialog.show(act) {
+                        Toast.makeText(act, R.string.tinygrail_auth_success, Toast.LENGTH_SHORT).show()
+                        updatePreference()
+                    }
+                    return true
+                }
                 "check_update_now" -> (activity as? BaseActivity)?.let {
                     AppUtil.checkUpdate(it, false) {
                         AlertDialog.Builder(it).setTitle("当前已是最新版")

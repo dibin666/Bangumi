@@ -7,6 +7,7 @@ import soko.ekibun.bangumi.model.DataCacheModel
 import soko.ekibun.bangumi.model.PluginsModel
 import soko.ekibun.bangumi.model.ThemeModel
 import soko.ekibun.bangumi.model.UserModel
+import soko.ekibun.bangumi.util.AppUpdateManager
 import soko.ekibun.bangumi.util.HttpUtil
 
 /**
@@ -26,10 +27,13 @@ class App : Application() {
         HttpUtil.formhash = UserModel.userList.let { it.users[it.current] }?.formhash ?: HttpUtil.formhash
         ThemeModel.setTheme(this, ThemeModel.getTheme())
         pluginInstance = PluginsModel.createPluginInstance(this)
+        AppUpdateManager.init(this)
     }
 
     companion object {
         lateinit var app: App
+
+        fun isInitialized(): Boolean = ::app.isInitialized
 
         /**
          * get from context

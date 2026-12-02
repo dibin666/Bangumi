@@ -70,6 +70,50 @@
 
     </androidx.preference.PreferenceScreen>
 
+    <androidx.preference.Preference
+            app:iconSpaceReserved="false"
+            app:key="open_gadgets_manager"
+            app:title="@string/gadgets_title"
+            app:summary="@string/gadgets_pref_summary"/>
+
+    <androidx.preference.PreferenceScreen
+            app:iconSpaceReserved="false"
+            app:key="pref_tinygrail"
+            app:title="@string/tinygrail_title">
+
+        <androidx.preference.SwitchPreference
+                app:iconSpaceReserved="false"
+                app:key="tinygrail_enabled"
+                app:title="@string/tinygrail_pref_enable_title"
+                app:summary="@string/tinygrail_pref_enable_summary"
+                app:defaultValue="false"/>
+
+        <androidx.preference.SwitchPreference
+                app:iconSpaceReserved="false"
+                app:key="tinygrail_auto_detect"
+                app:title="@string/tinygrail_pref_auto_title"
+                app:summary="@string/tinygrail_pref_auto_summary"
+                app:defaultValue="true"/>
+
+        <androidx.preference.Preference
+                app:iconSpaceReserved="false"
+                app:key="open_my_tinygrail"
+                app:title="@string/tinygrail_my_title"
+                app:summary="@string/tinygrail_my_pref_summary"/>
+
+        <androidx.preference.Preference
+                app:iconSpaceReserved="false"
+                app:key="tinygrail_auth_action"
+                app:title="@string/tinygrail_auth_title"
+                app:summary="@string/tinygrail_auth_pref_summary"/>
+
+        <androidx.preference.Preference
+                app:iconSpaceReserved="false"
+                app:key="open_gadgets_from_tg"
+                app:title="@string/gadgets_title"
+                app:summary="@string/gadgets_pref_summary"/>
+    </androidx.preference.PreferenceScreen>
+
     <androidx.preference.PreferenceScreen
             app:iconSpaceReserved="false"
             app:key="pref_plugin"

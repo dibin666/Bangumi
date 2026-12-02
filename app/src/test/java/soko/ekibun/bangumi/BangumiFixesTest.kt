@@ -795,4 +795,314 @@ class BangumiFixesTest {
         assertFalse(errResp.success)
         assertEquals("标题不能为空", errResp.message)
     }
+
+    @Test
+    fun testNewTopicRealHtmlDropdownAndAutocomplete() {
+        val realHtml = """
+            <div id="topicTabMain">
+              <div id="topic_subject">
+                <ul class="rakuen_subject_list">
+                  <li><a href="#;" class="l" onclick="PostTo(207491,'%E3%82%A2%E3%82%A4%E3%82%AB%E3%83%84%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%21+2%E5%B9%B4%E7%9B%AE','subject')">アイカツスターズ! 2年目</a></li>
+                  <li><a href="#;" class="l" onclick="PostTo(11577,'THE+IDOLM%40STER','subject')">THE IDOLM@STER</a></li>
+                </ul>
+              </div>
+              <div id="topic_group">
+                <ul class="rakuen_subject_list">
+                  <li><a href="#;" class="l" onclick="PostTo(5823,'%E5%90%8C%E4%BA%BA%E9%9F%B3%E4%B9%90+%2F+Doujin+Music 小组','grp')">同人音乐 / Doujin Music</a></li>
+                  <li><a href="#;" class="l" onclick="PostTo(4116,'%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC+%C2%B7+%E6%A0%B7%E5%BC%8F+%C2%B7+%E6%8F%92%E4%BB%B6 小组','grp')">用户脚本 · 样式 · 插件</a></li>
+                </ul>
+              </div>
+            </div>
+            <div id="rakuen_new_topic">
+              <form name="new_comment" method="post" action="/subject//topic/new">
+                <input type="hidden" name="formhash" value="ae1b2456">
+                <input class="inputBtn" value="加上去" name="submit" type="submit" />
+              </form>
+            </div>
+        """.trimIndent()
+        val parsed = soko.ekibun.bangumi.api.bangumi.NewTopicApi.parseRakuenNewTopicHtml(realHtml)
+        assertFalse(parsed.needLogin)
+        assertEquals("ae1b2456", parsed.formhash)
+        assertEquals(2, parsed.groups.size)
+        assertEquals("5823", parsed.groups[0].id)
+        assertEquals("同人音乐 / Doujin Music", parsed.groups[0].name)
+        assertEquals(2, parsed.subjects.size)
+        assertEquals("207491", parsed.subjects[0].id)
+        assertEquals("アイカツスターズ! 2年目", parsed.subjects[0].name)
+
+        // Subject JSON autocomplete parsing
+        val json = """{"results":1,"list":[{"id":115001,"name":"エヴァ札","name_cn":"EVA花札"}]}"""
+        val suggestions = soko.ekibun.bangumi.api.bangumi.NewTopicApi.parseSubjectSearchJson(json)
+        assertEquals(1, suggestions.size)
+        assertEquals("115001", suggestions[0].id)
+        assertEquals("EVA花札", suggestions[0].name)
+        assertEquals("エヴァ札", suggestions[0].subtitle)
+
+        // Merge deduplication & target ID resolution
+        val merged = soko.ekibun.bangumi.api.bangumi.NewTopicApi.mergeSuggestions(
+            query = "同人",
+            primary = parsed.groups,
+            secondary = listOf(
+                soko.ekibun.bangumi.api.bangumi.NewTopicApi.TargetOption("group", "doujinmusic", "同人音乐 / Doujin Music"),
+                soko.ekibun.bangumi.api.bangumi.NewTopicApi.TargetOption("group", "boring", "靠谱人生茶话会")
+            )
+        )
+        assertEquals(1, merged.size)
+        assertEquals("5823", merged[0].id)
+
+        assertEquals(
+            "266455",
+            soko.ekibun.bangumi.api.bangumi.NewTopicApi.resolveTargetId(
+                rawInput = "https://bgm.tv/subject/266455",
+                type = soko.ekibun.bangumi.api.bangumi.NewTopicApi.TYPE_SUBJECT,
+                selected = null,
+                candidates = parsed.subjects
+            )
+        )
+        assertEquals(
+            "5823",
+            soko.ekibun.bangumi.api.bangumi.NewTopicApi.resolveTargetId(
+                rawInput = "同人音乐 / Doujin Music",
+                type = soko.ekibun.bangumi.api.bangumi.NewTopicApi.TYPE_GROUP,
+                selected = null,
+                candidates = parsed.groups
+            )
+        )
+    }
+
+    @Test
+    fun testGadgetsParsingAndTinyGrailDetectionAndRoutes() {
+        val html = """
+            <div id="columnSearchB">
+              <h2>我的组件</h2>
+              <ul class="gadgetList list_my">
+                <li class="clearit tml_item" id="item_4058">
+                  <span class="avatar"><a href="/dev/app/4058"><img class="avatar" src="/img/no_icon_gadget.png"/></a></span>
+                  <span class="info clearit">
+                    <a class="btnToggleGadget btnRedSmall rr" href="/dev/app/4058/disable?gh=ae1b2456"><span>停用</span></a>
+                    <h3><span class="badge_job">组件</span> <a class="title l" href="/dev/app/4058">Ti小圣杯组件增强版</a></h3>
+                    <span class="tip_i">创建于 <span class="attr_timestamp">2025-6-13</span></span>
+                    <span class="tip_i">更新 <span class="attr_lasttouch">2025-6-13</span></span>
+                    <span class="tip_i"><span class="attr_collects">1</span> 人启用</span>
+                    <p class="desc">增强版</p>
+                  </span>
+                </li>
+              </ul>
+              <h2>启用的组件</h2>
+              <ul class="gadgetList list_collected">
+                <li class="clearit tml_item" id="item_1143">
+                  <span class="avatar"><a href="/dev/app/1143"><img class="avatar" src="/img/no_icon_gadget.png"/></a></span>
+                  <span class="info clearit">
+                    <a class="btnToggleGadget btnRedSmall rr" href="/dev/app/1143/disable?gh=ae1b2456"><span>停用</span></a>
+                    <h3><span class="badge_job">组件</span> <a class="title l" href="/dev/app/1143">TinyGrail Exchange Plugin</a></h3>
+                    <span class="tags">小圣杯 综合辅助 交易</span>
+                    <span class="tip_i"><span class="attr_collects">10126</span> 人启用</span>
+                    <p class="desc">“小圣杯”人物卡片交易系统</p>
+                  </span>
+                </li>
+                <li class="clearit tml_item" id="item_5293">
+                  <span class="info clearit">
+                    <a class="btnToggleGadget btnGreenSmall rr" href="/dev/app/5293/enable?gh=ae1b2456"><span>启用</span></a>
+                    <h3><span class="badge_job">组件</span> <a class="title l" href="/dev/app/5293">用户曾用名</a></h3>
+                    <p class="desc">查看曾用名</p>
+                    <p><span class="alarm">⚠️ 第三方 API 提示</span></p>
+                  </span>
+                </li>
+              </ul>
+            </div>
+        """.trimIndent()
+
+        val parsed = soko.ekibun.bangumi.api.bangumi.GadgetApi.parseSettingsGadgetsHtml(html)
+        assertFalse(parsed.needLogin)
+        assertEquals(1, parsed.myGadgets.size)
+        assertEquals(2, parsed.collectedGadgets.size)
+        assertEquals(2, parsed.enabledCount)
+        assertTrue(parsed.hasTinyGrailEnabled)
+
+        val tg = parsed.collectedGadgets[0]
+        assertEquals(1143, tg.id)
+        assertEquals("TinyGrail Exchange Plugin", tg.title)
+        assertTrue(tg.enabled)
+        assertTrue(tg.isTinyGrailPlugin)
+        assertEquals(10126, tg.collectCount)
+        assertEquals(listOf("小圣杯", "综合辅助", "交易"), tg.tags)
+
+        val disabledItem = parsed.collectedGadgets[1]
+        assertFalse(disabledItem.enabled)
+        assertFalse(disabledItem.isTinyGrailPlugin)
+        assertTrue(disabledItem.alarm.contains("第三方 API"))
+
+        // Auto-detect vs manual override state transitions
+        assertTrue(
+            soko.ekibun.bangumi.model.TinyGrailManager.computeEnabledAfterGadgetSync(
+                detectedInstalled = true,
+                previousDetectedInstalled = null,
+                autoDetect = true,
+                currentEnabled = false,
+                manualOverride = false
+            )
+        )
+        assertFalse(
+            soko.ekibun.bangumi.model.TinyGrailManager.computeEnabledAfterGadgetSync(
+                detectedInstalled = true,
+                previousDetectedInstalled = true,
+                autoDetect = true,
+                currentEnabled = false,
+                manualOverride = true
+            )
+        )
+        assertFalse(
+            soko.ekibun.bangumi.model.TinyGrailManager.computeEnabledAfterGadgetSync(
+                detectedInstalled = false,
+                previousDetectedInstalled = true,
+                autoDetect = true,
+                currentEnabled = true,
+                manualOverride = true
+            )
+        )
+        assertTrue(
+            soko.ekibun.bangumi.model.TinyGrailManager.computeEnabledAfterGadgetSync(
+                detectedInstalled = false,
+                previousDetectedInstalled = true,
+                autoDetect = false,
+                currentEnabled = true,
+                manualOverride = true
+            )
+        )
+
+        // Native route resolution for gadgets & tinygrail
+        assertEquals(
+            WebActivity.NativeRoute.GadgetsRoute,
+            WebActivity.resolveNativeRoute("https://bgm.tv/settings/gadgets", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.TinyGrailRoute,
+            WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/home", "", tinyGrailEnabled = true)
+        )
+        assertNull(
+            WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/home", "", tinyGrailEnabled = false)
+        )
+        assertEquals(
+            WebActivity.NativeRoute.TinyGrailRoute,
+            WebActivity.resolveNativeRoute("https://tinygrail.com/", "", tinyGrailEnabled = true)
+        )
+        assertNull(
+            WebActivity.resolveNativeRoute("https://tinygrail.com/api/account/callback?code=1", "", tinyGrailEnabled = true)
+        )
+    }
+
+    @Test
+    fun testTinyGrailIcoCalculationAndJsonParsers() {
+        val pred = soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.calculateIco(3500000.0, 47)
+        assertEquals(4, pred.level)
+        assertEquals(32500, pred.amount)
+        assertEquals(92.31, pred.price, 0.01)
+
+        assertEquals(
+            "https://lain.bgm.tv/pic/crt/g/1.jpg",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("//lain.bgm.tv/pic/crt/g/1.jpg")
+        )
+        assertEquals(
+            "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/cover/abc.jpg",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("cover/abc.jpg")
+        )
+        assertEquals("+12.50%", soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.formatFluctuation(0.125))
+        assertEquals("₵1.57亿", soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.formatCurrency(157313248.7, true))
+
+        val charaJson = com.google.gson.JsonParser.parseString(
+            """{"CharacterId":1,"Id":1,"Name":"鲁路修","Icon":"//lain.bgm.tv/pic/crt/g/1.jpg","Total":17000,"Current":99,"Fluctuation":0.05,"Level":2,"Stars":3}"""
+        ).asJsonObject
+        val chara = soko.ekibun.bangumi.api.tinygrail.TinyGrailApi.parseCharacter(charaJson)
+        assertEquals(1, chara.realCharacterId)
+        assertEquals("鲁路修", chara.name)
+        assertFalse(chara.isIco)
+        assertEquals(99.0, chara.current, 0.01)
+
+        val icoJson = com.google.gson.JsonParser.parseString(
+            """{"Id":33078,"CharacterId":221117,"Name":"贝修莉娜","Begin":"2026-12-01T22:28:25","End":"2026-12-08T22:28:25","Total":3500000,"Users":47}"""
+        ).asJsonObject
+        val ico = soko.ekibun.bangumi.api.tinygrail.TinyGrailApi.parseCharacter(icoJson)
+        assertTrue(ico.isIco)
+        assertEquals(221117, ico.realCharacterId)
+        assertEquals(33078, ico.icoId)
+    }
+
+    @Test
+    fun testInAppUpdateInstallStrategyAndHelpers() {
+        val mgr = soko.ekibun.bangumi.util.AppUpdateManager
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.LEGACY_FILE_URI,
+            mgr.selectInstallStrategy(22)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.LEGACY_FILE_URI,
+            mgr.selectInstallStrategy(23)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.LEGACY_FILE_PROVIDER,
+            mgr.selectInstallStrategy(24)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.LEGACY_FILE_PROVIDER,
+            mgr.selectInstallStrategy(28)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.PACKAGE_INSTALLER_SESSION,
+            mgr.selectInstallStrategy(29)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.PACKAGE_INSTALLER_SESSION,
+            mgr.selectInstallStrategy(30)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.PACKAGE_INSTALLER_AUTO,
+            mgr.selectInstallStrategy(31)
+        )
+        assertEquals(
+            soko.ekibun.bangumi.util.AppUpdateManager.InstallStrategy.PACKAGE_INSTALLER_AUTO,
+            mgr.selectInstallStrategy(34)
+        )
+
+        assertEquals("bangumi_alpha20261202-364.apk", mgr.buildSafeApkFileName("alpha20261202-364"))
+        assertEquals("bangumi_v1.2_beta_1.apk", mgr.buildSafeApkFileName("v1.2/beta:1"))
+        assertEquals("bangumi_latest.apk", mgr.buildSafeApkFileName("   "))
+
+        assertEquals("512 B", mgr.formatFileSize(512L))
+        assertEquals("1.5 KB", mgr.formatFileSize(1536L))
+        assertEquals("4.50 MB", mgr.formatFileSize((4.5 * 1024 * 1024).toLong()))
+
+        val apkRelease = soko.ekibun.bangumi.api.github.bean.Release(
+            tag_name = "alpha20261202-364",
+            html_url = "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-364",
+            assets = listOf(
+                soko.ekibun.bangumi.api.github.bean.Release.Assets(
+                    name = "app-github-release.apk",
+                    browser_download_url = "https://github.com/dibin666/Bangumi/releases/download/alpha20261202-364/app-github-release.apk"
+                )
+            )
+        )
+        assertEquals(
+            "https://github.com/dibin666/Bangumi/releases/download/alpha20261202-364/app-github-release.apk",
+            mgr.resolveApkAssetUrl(apkRelease)
+        )
+
+        val htmlOnlyRelease = soko.ekibun.bangumi.api.github.bean.Release(
+            tag_name = "alpha20261202-364",
+            html_url = "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-364",
+            assets = emptyList()
+        )
+        assertNull(mgr.resolveApkAssetUrl(htmlOnlyRelease))
+
+        val tmpZip = java.io.File.createTempFile("test_valid_apk", ".apk")
+        val tmpBad = java.io.File.createTempFile("test_invalid_apk", ".apk")
+        try {
+            tmpZip.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00))
+            tmpBad.writeText("<html>404</html>")
+            assertTrue(mgr.isZipHeaderValid(tmpZip))
+            assertFalse(mgr.isZipHeaderValid(tmpBad))
+        } finally {
+            tmpZip.delete()
+            tmpBad.delete()
+        }
+    }
 }

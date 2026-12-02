@@ -181,11 +181,15 @@ object AppUtil {
                         AlertDialog.Builder(activity)
                             .setTitle(activity.getString(R.string.parse_new_version, release.tag_name))
                             .setMessage(changelog)
-                            .setPositiveButton(R.string.download) { _, _ ->
+                            .setPositiveButton(R.string.update_now) { _, _ ->
+                                AppUpdateManager.startUpdate(activity, release)
+                            }
+                            .setNeutralButton(R.string.update_browser_download) { _, _ ->
                                 resolveReleaseDownloadUrl(release)?.let { url ->
                                     WebActivity.launchUrl(activity, url, "")
                                 }
-                            }.setNegativeButton(R.string.ignore) { _, _ ->
+                            }
+                            .setNegativeButton(R.string.ignore) { _, _ ->
                                 App.app.sp.edit().putString("ignore_tag", release.tag_name).apply()
                             }.show()
                     } else {

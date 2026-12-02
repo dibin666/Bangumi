@@ -5,11 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import kotlinx.android.synthetic.main.activity_topic.*
 import kotlinx.android.synthetic.main.appbar_layout.*
 import soko.ekibun.bangumi.R
 import soko.ekibun.bangumi.api.bangumi.bean.Topic
 import soko.ekibun.bangumi.model.ThemeModel
+import soko.ekibun.bangumi.model.TinyGrailManager
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailCharacterCardHelper
 import soko.ekibun.bangumi.ui.view.BaseActivity
 import soko.ekibun.bangumi.ui.web.WebActivity
 import soko.ekibun.bangumi.util.AppUtil
@@ -28,6 +31,8 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
         )
     }
 
+    private var tinyGrailCard: TinyGrailCharacterCardHelper? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -35,6 +40,7 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         topicPresenter.updateHistory()
+        refreshTinyGrailCard()
 
         val listPaddingBottom = item_list.paddingBottom
         val replyPaddingBottom = item_reply_container.paddingBottom
@@ -55,6 +61,31 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshTinyGrailCard()
+    }
+
+    private fun refreshTinyGrailCard() {
+        val topic = topicPresenter.topic
+        if (topic.model != "crt" || topic.id <= 0 || !TinyGrailManager.isEnabled()) {
+            topic_tinygrail_container?.visibility = View.GONE
+            return
+        }
+        topic_tinygrail_container?.visibility = View.VISIBLE
+        val helper = tinyGrailCard ?: TinyGrailCharacterCardHelper.inflate(
+            activity = this,
+            parent = topic_tinygrail_container,
+            characterId = topic.id,
+            isTopicPage = true
+        ).also {
+            topic_tinygrail_container.removeAllViews()
+            topic_tinygrail_container.addView(it.rootView)
+            tinyGrailCard = it
+        }
+        helper.load()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if(hasFocus) ThemeModel.updateNavigationTheme(this)
@@ -68,7 +99,10 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_share -> AppUtil.shareString(this, "${topicPresenter.topic.title} ${topicPresenter.topic.url}")
-            R.id.action_refresh -> topicPresenter.getTopic()
+            R.id.action_refresh -> {
+                topicPresenter.getTopic()
+                refreshTinyGrailCard()
+            }
         }
         return super.onOptionsItemSelected(item)
     }

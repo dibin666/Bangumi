@@ -349,6 +349,14 @@
     <!-- 添加新讨论 -->
     <string name="new_topic_title">添加新讨论</string>
     <string name="new_topic_target_label">发布至</string>
+    <string name="new_topic_target_dropdown">展开下拉列表</string>
+    <string name="new_topic_target_group_autocomplete_hint">下拉选择小组，或输入名称/标识搜索…</string>
+    <string name="new_topic_target_subject_autocomplete_hint">下拉选择条目，或输入关键词自动补全…</string>
+    <string name="new_topic_target_selected_fmt">已选择：%1$s（%2$s）</string>
+    <string name="new_topic_target_group_ready_fmt">已加载 %1$d 个已加入小组，点击右侧下拉选择或输入自动补全</string>
+    <string name="new_topic_target_subject_ready_fmt">已加载 %1$d 个最近收藏条目，点击右侧下拉选择或输入搜索补全</string>
+    <string name="new_topic_target_group_helper">点击右侧下拉选择小组，或直接输入小组名称/标识（如 boring）</string>
+    <string name="new_topic_target_subject_helper">输入条目名称实时搜索自动补全，或直接输入条目 ID（如 266455）</string>
     <string name="new_topic_custom_group_hint">输入小组标识（如 boring）</string>
     <string name="new_topic_custom_subject_hint">输入条目 ID（如 266455）</string>
     <string name="new_topic_title_hint">请输入讨论标题</string>
@@ -357,4 +365,85 @@
     <string name="new_topic_submit">发布讨论</string>
     <string name="new_topic_posted">讨论已发布</string>
     <string name="new_topic_open_web">在网页中发布</string>
+
+    <!-- 超合金组件 -->
+    <string name="gadgets_title">超合金组件</string>
+    <string name="gadgets_pref_summary">管理当前账号已安装的超合金组件</string>
+    <string name="gadget_filter_hint">筛选已安装组件名称、标签或 ID…</string>
+    <string name="gadget_subtitle_count">已启用 %1$d / %2$d 个组件</string>
+    <string name="gadget_section_mine">我的组件 (%1$d)</string>
+    <string name="gadget_section_enabled">启用的组件 (%1$d)</string>
+    <string name="gadget_empty_list">当前账号暂无已安装组件</string>
+    <string name="gadget_empty_filter">没有匹配的组件</string>
+    <string name="gadget_open_garage">前往组件格纳库</string>
+    <string name="gadget_enable">启用</string>
+    <string name="gadget_disable">停用</string>
+    <string name="gadget_view_web">网页详情</string>
+    <string name="gadget_tinygrail_badge">原生适配</string>
+
+    <!-- 小圣杯 -->
+    <string name="tinygrail_title">小圣杯</string>
+    <string name="tinygrail_my_title">我的小圣杯</string>
+    <string name="tinygrail_pref_enable_title">启用小圣杯功能</string>
+    <string name="tinygrail_pref_enable_summary">开启后在菜单栏、用户、人物及超展开页面自动显示小圣杯功能</string>
+    <string name="tinygrail_pref_auto_title">跟随超合金组件自动开关</string>
+    <string name="tinygrail_pref_auto_summary">检测到安装或停用超合金小圣杯组件时自动同步开关状态</string>
+    <string name="tinygrail_my_pref_summary">查看我的资产、圣殿、持股与番市榜单</string>
+    <string name="tinygrail_auth_title">小圣杯账号授权</string>
+    <string name="tinygrail_auth_pref_summary">通过 Bangumi OAuth 授权登录小圣杯</string>
+    <string name="tinygrail_auth_required">请先授权登录小圣杯以查看个人资产并进行交易</string>
+    <string name="tinygrail_auth_btn">授权登录</string>
+    <string name="tinygrail_auth_success">小圣杯授权成功</string>
+    <string name="tinygrail_loading">正在加载小圣杯数据…</string>
+    <string name="tinygrail_collapse_tag">[折叠]</string>
+    <string name="tinygrail_expand_tag">[展开]</string>
+    <string name="tinygrail_action_trade">交易 / 挂单</string>
+    <string name="tinygrail_action_temples">圣殿 / 股东</string>
+    <string name="tinygrail_open_character">角色页</string>
+    <string name="tinygrail_daily_bonus">每日签到</string>
+    <string name="tinygrail_weekly_bonus">每周分红</string>
+    <string name="tinygrail_holiday_bonus">节日福利</string>
+    <string name="tinygrail_bonus_test">股息预测</string>
+    <string name="tinygrail_scratch">刮刮乐</string>
+    <string name="tinygrail_balance_log">资金日志</string>
+    <string name="tinygrail_search_title">搜索角色</string>
+    <string name="tinygrail_search_hint">输入角色名称或数字 ID…</string>
+
+    <!-- 应用内更新 -->
+    <string name="update_now">立即更新</string>
+    <string name="update_browser_download">浏览器下载</string>
+    <string name="update_background">后台下载</string>
+    <string name="update_retry">重试</string>
+    <string name="update_downloading_title">正在更新 %1$s</string>
+    <string name="update_connecting">正在连接更新服务器…</string>
+    <string name="update_downloading">正在下载安装包…</string>
+    <string name="update_downloading_percent">正在下载安装包… %1$d%%</string>
+    <string name="update_verifying">正在校验安装包…</string>
+    <string name="update_ready_install">已找到缓存安装包，准备安装…</string>
+    <string name="update_auto_installing">正在唤醒系统自动安装…</string>
+    <string name="update_preparing_install">正在准备系统安装…</string>
+    <string name="update_background_toast">已转入后台下载，完成后自动唤醒安装</string>
+    <string name="update_download_cancelled">已取消更新下载</string>
+    <string name="update_no_download_url">未找到可用的更新包下载地址</string>
+    <string name="update_empty_response">服务器返回空内容</string>
+    <string name="update_incomplete_download">安装包下载不完整</string>
+    <string name="update_verify_failed">安装包校验失败，请重试或改用浏览器下载</string>
+    <string name="update_network_error">网络连接失败</string>
+    <string name="update_download_failed_title">下载更新失败</string>
+    <string name="update_download_failed">安装包下载失败：%1$s</string>
+    <string name="update_permission_title">需要允许安装应用权限</string>
+    <string name="update_permission_message">请在系统设置中开启允许「Bangumi」安装应用更新，返回后将自动继续安装。</string>
+    <string name="update_go_settings">前往设置</string>
+    <string name="update_permission_toast">请先在系统设置中允许安装未知应用</string>
+    <string name="update_permission_denied">未开启允许安装应用权限，无法自动安装</string>
+    <string name="update_install_success">更新安装完成</string>
+    <string name="update_install_cancelled">已取消安装更新</string>
+    <string name="update_install_conflict">安装失败：签名不一致，请先卸载旧版或手动安装</string>
+    <string name="update_install_storage">安装失败：存储空间不足</string>
+    <string name="update_install_incompatible">安装失败：安装包与当前设备不兼容</string>
+    <string name="update_install_failed_generic">系统返回未知错误</string>
+    <string name="update_install_failed">安装失败：%1$s</string>
+    <string name="update_return_to_install">请返回应用以确认安装更新</string>
+    <string name="update_file_missing">更新安装包不存在，请重新下载</string>
+    <string name="update_installer_not_found">未找到可用的系统安装程序</string>
 </resources>

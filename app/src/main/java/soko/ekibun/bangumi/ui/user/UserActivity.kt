@@ -24,11 +24,13 @@ import soko.ekibun.bangumi.api.bangumi.bean.Subject
 import soko.ekibun.bangumi.api.bangumi.bean.TimeLine
 import soko.ekibun.bangumi.api.bangumi.bean.UserInfo
 import soko.ekibun.bangumi.api.bangumi.bean.UserProfile
+import soko.ekibun.bangumi.model.TinyGrailManager
 import soko.ekibun.bangumi.model.UserModel
 import soko.ekibun.bangumi.ui.main.fragment.home.fragment.timeline.TimeLineAdapter
 import soko.ekibun.bangumi.ui.pm.PmDetailActivity
 import soko.ekibun.bangumi.ui.search.SearchAdapter
 import soko.ekibun.bangumi.ui.subject.SubjectActivity
+import soko.ekibun.bangumi.ui.tinygrail.TinyGrailUserPanelView
 import soko.ekibun.bangumi.ui.topic.PhotoPagerAdapter
 import soko.ekibun.bangumi.ui.view.BaseFragmentActivity
 import soko.ekibun.bangumi.ui.view.FixSwipeRefreshLayout
@@ -61,6 +63,9 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
     private val collectionAdapter = SearchAdapter()
     private var collectionPage = 1
 
+    private var tinyGrailPanel: TinyGrailUserPanelView? = null
+    private val tinyGrailEnabled get() = TinyGrailManager.isEnabled()
+
     private val subjectTypes = listOf(
         Subject.TYPE_ANIME to R.string.anime,
         Subject.TYPE_BOOK to R.string.book,
@@ -90,7 +95,11 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
         user_handle.text = "@$username"
 
         collapsibleAppBarHelper.onTitleClickListener = {
-            val activeList = if (item_pager.currentItem == TAB_TIMELINE) timelineList else collectionList
+            val activeList = when (item_pager.currentItem) {
+                TAB_TIMELINE -> timelineList
+                TAB_COLLECTION -> collectionList
+                else -> tinyGrailPanel?.recyclerView
+            }
             if (activeList?.canScrollVertically(-1) == true) {
                 activeList.stopScroll()
                 activeList.scrollToPosition(0)
@@ -101,98 +110,120 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
 
         btn_user_pm.setOnClickListener { openComposePm() }
 
-        val tabTitles = listOf(getString(R.string.timeline), getString(R.string.collect))
+        val tabTitles = ArrayList<String>().apply {
+            add(getString(R.string.timeline))
+            add(getString(R.string.collect))
+            if (tinyGrailEnabled) add(getString(R.string.tinygrail_title))
+        }
+        item_pager.offscreenPageLimit = tabTitles.size
         item_pager.adapter = object : PagerAdapter() {
             override fun getCount(): Int = tabTitles.size
             override fun getPageTitle(position: Int): CharSequence = tabTitles[position]
             override fun isViewFromObject(v: View, obj: Any): Boolean = v === obj
 
             override fun instantiateItem(container: ViewGroup, position: Int): Any {
-                return if (position == TAB_TIMELINE) {
-                    val pageView = LayoutInflater.from(container.context)
-                        .inflate(R.layout.content_list_page, container, false)
-                    timelineSwipe = pageView.item_swipe
-                    timelineList = pageView.item_list
-                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
-                    timelineAdapter.setEmptyView(
-                        LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
-                    )
-                    timelineAdapter.isUseEmpty = false
-                    pageView.item_list.adapter = timelineAdapter
-                    pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
-                    pageView.item_swipe.setOnRefreshListener { loadTimeline(refresh = true) }
-                    timelineAdapter.loadMoreModule.setOnLoadMoreListener { loadTimeline(refresh = false) }
-                    container.addView(pageView)
-                    loadTimeline(refresh = true)
-                    pageView
-                } else {
-                    val wrapper = LinearLayout(container.context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
+                return when (position) {
+                    TAB_TIMELINE -> {
+                        val pageView = LayoutInflater.from(container.context)
+                            .inflate(R.layout.content_list_page, container, false)
+                        timelineSwipe = pageView.item_swipe
+                        timelineList = pageView.item_list
+                        pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
+                        timelineAdapter.setEmptyView(
+                            LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
                         )
+                        timelineAdapter.isUseEmpty = false
+                        pageView.item_list.adapter = timelineAdapter
+                        pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
+                        pageView.item_swipe.setOnRefreshListener { loadTimeline(refresh = true) }
+                        timelineAdapter.loadMoreModule.setOnLoadMoreListener { loadTimeline(refresh = false) }
+                        container.addView(pageView)
+                        loadTimeline(refresh = true)
+                        pageView
                     }
-                    val filterBar = TextView(container.context).apply {
-                        val padH = ResourceUtil.toPixels(16f)
-                        val padV = ResourceUtil.toPixels(10f)
-                        setPadding(padH, padV, padH, padV)
-                        setTextColor(ResourceUtil.resolveColorAttr(context, R.attr.colorAccent))
-                        ResourceUtil.resolveDrawableRes(context, android.R.attr.selectableItemBackground)
-                            .takeIf { it != 0 }?.let { setBackgroundResource(it) }
-                        setOnClickListener { showCollectionFilterMenu(this) }
-                    }
-                    collectionFilterLabel = filterBar
-                    updateFilterLabel()
-                    wrapper.addView(
-                        filterBar,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT
+                    TAB_COLLECTION -> {
+                        val wrapper = LinearLayout(container.context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        }
+                        val filterBar = TextView(container.context).apply {
+                            val padH = ResourceUtil.toPixels(16f)
+                            val padV = ResourceUtil.toPixels(10f)
+                            setPadding(padH, padV, padH, padV)
+                            setTextColor(ResourceUtil.resolveColorAttr(context, R.attr.colorAccent))
+                            ResourceUtil.resolveDrawableRes(context, android.R.attr.selectableItemBackground)
+                                .takeIf { it != 0 }?.let { setBackgroundResource(it) }
+                            setOnClickListener { showCollectionFilterMenu(this) }
+                        }
+                        collectionFilterLabel = filterBar
+                        updateFilterLabel()
+                        wrapper.addView(
+                            filterBar,
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            )
                         )
-                    )
 
-                    val pageView = LayoutInflater.from(container.context)
-                        .inflate(R.layout.content_list_page, wrapper, false)
-                    collectionSwipe = pageView.item_swipe
-                    collectionList = pageView.item_list
-                    pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
-                    collectionAdapter.setEmptyView(
-                        LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
-                    )
-                    collectionAdapter.isUseEmpty = false
-                    collectionAdapter.setOnItemClickListener { _, _, idx ->
-                        collectionAdapter.data.getOrNull(idx)?.let { SubjectActivity.startActivity(this@UserActivity, it) }
-                    }
-                    pageView.item_list.adapter = collectionAdapter
-                    pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
-                    pageView.item_swipe.setOnRefreshListener { loadCollections(refresh = true) }
-                    collectionAdapter.loadMoreModule.setOnLoadMoreListener { loadCollections(refresh = false) }
-                    wrapper.addView(
-                        pageView,
-                        LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            0,
-                            1f
+                        val pageView = LayoutInflater.from(container.context)
+                            .inflate(R.layout.content_list_page, wrapper, false)
+                        collectionSwipe = pageView.item_swipe
+                        collectionList = pageView.item_list
+                        pageView.item_list.layoutManager = LinearLayoutManager(this@UserActivity)
+                        collectionAdapter.setEmptyView(
+                            LayoutInflater.from(container.context).inflate(R.layout.view_empty, pageView.item_list, false)
                         )
-                    )
-                    container.addView(wrapper)
-                    loadCollections(refresh = true)
-                    wrapper
+                        collectionAdapter.isUseEmpty = false
+                        collectionAdapter.setOnItemClickListener { _, _, idx ->
+                            collectionAdapter.data.getOrNull(idx)?.let { SubjectActivity.startActivity(this@UserActivity, it) }
+                        }
+                        pageView.item_list.adapter = collectionAdapter
+                        pageView.item_list.setPadding(0, pageView.item_list.paddingTop, 0, bottomInset)
+                        pageView.item_swipe.setOnRefreshListener { loadCollections(refresh = true) }
+                        collectionAdapter.loadMoreModule.setOnLoadMoreListener { loadCollections(refresh = false) }
+                        wrapper.addView(
+                            pageView,
+                            LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                0,
+                                1f
+                            )
+                        )
+                        container.addView(wrapper)
+                        loadCollections(refresh = true)
+                        wrapper
+                    }
+                    else -> {
+                        val panel = TinyGrailUserPanelView(
+                            activity = this@UserActivity,
+                            usernameProvider = { username },
+                            includeSelfPrivateTabs = false
+                        )
+                        tinyGrailPanel = panel
+                        panel.recyclerView.setPadding(0, panel.recyclerView.paddingTop, 0, bottomInset)
+                        container.addView(panel.rootView)
+                        panel.reload(refreshAssets = true)
+                        panel.rootView
+                    }
                 }
             }
 
             override fun destroyItem(container: ViewGroup, position: Int, obj: Any) {
                 container.removeView(obj as View)
+                if (position == TAB_TINYGRAIL) tinyGrailPanel = null
             }
         }
         item_tabs.setupWithViewPager(item_pager)
-        item_pager.currentItem = defaultTab
+        item_pager.currentItem = defaultTab.coerceIn(0, tabTitles.size - 1)
 
         view.setOnApplyWindowInsetsListener { _, insets ->
             bottomInset = insets.systemWindowInsetBottom
             timelineList?.setPadding(0, timelineList?.paddingTop ?: 0, 0, bottomInset)
             collectionList?.setPadding(0, collectionList?.paddingTop ?: 0, 0, bottomInset)
+            tinyGrailPanel?.recyclerView?.setPadding(0, tinyGrailPanel?.recyclerView?.paddingTop ?: 0, 0, bottomInset)
             insets.consumeSystemWindowInsets()
         }
 
@@ -362,8 +393,11 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
             }
             R.id.action_refresh -> {
                 loadProfile()
-                if (item_pager.currentItem == TAB_TIMELINE) loadTimeline(refresh = true)
-                else loadCollections(refresh = true)
+                when (item_pager.currentItem) {
+                    TAB_TIMELINE -> loadTimeline(refresh = true)
+                    TAB_COLLECTION -> loadCollections(refresh = true)
+                    else -> tinyGrailPanel?.reload(refreshAssets = true)
+                }
                 return true
             }
             R.id.action_open -> {
@@ -377,6 +411,7 @@ class UserActivity : BaseFragmentActivity(R.layout.content_user) {
     companion object {
         const val TAB_TIMELINE = 0
         const val TAB_COLLECTION = 1
+        const val TAB_TINYGRAIL = 2
 
         private const val EXTRA_USERNAME = "extraUsername"
         private const val EXTRA_TAB = "extraTab"

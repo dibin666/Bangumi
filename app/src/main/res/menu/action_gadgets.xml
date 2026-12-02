@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+      xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+            android:id="@+id/action_gadgets_refresh"
+            android:title="@string/refresh"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_gadgets_garage"
+            android:title="@string/gadget_open_garage"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_gadgets_web"
+            android:title="@string/open_browser"
+            app:showAsAction="never"/>
+</menu>

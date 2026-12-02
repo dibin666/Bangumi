@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+      xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+            android:id="@+id/action_tg_search"
+            android:icon="@drawable/ic_search"
+            android:title="@string/tinygrail_search_title"
+            app:showAsAction="ifRoom"/>
+    <item
+            android:id="@+id/action_tg_refresh"
+            android:title="@string/refresh"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_tg_gadgets"
+            android:title="@string/gadgets_title"
+            app:showAsAction="never"/>
+    <item
+            android:id="@+id/action_tg_web"
+            android:title="@string/open_browser"
+            app:showAsAction="never"/>
+</menu>

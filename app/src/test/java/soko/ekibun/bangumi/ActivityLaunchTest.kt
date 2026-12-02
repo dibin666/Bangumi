@@ -327,6 +327,8 @@ class ActivityLaunchTest {
         )
         org.junit.Assert.assertFalse(rakuen.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.group_target_picker).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.input_target_autocomplete).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.btn_target_dropdown).visibility)
 
         val group = launchAndLayout(
             soko.ekibun.bangumi.ui.topic.NewTopicActivity::class.java,
@@ -351,5 +353,153 @@ class ActivityLaunchTest {
         )
         org.junit.Assert.assertFalse(subject.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.GONE, subject.findViewById<View>(R.id.group_target_picker).visibility)
+    }
+
+    @Test
+    fun testLaunchGadgetAndTinyGrailActivitiesAndPageIntegrations() {
+        val ctx = RuntimeEnvironment.application
+
+        // 1. Gadgets management Activity
+        val gadgetAct = launchAndLayout(
+            soko.ekibun.bangumi.ui.gadget.GadgetActivity::class.java,
+            soko.ekibun.bangumi.ui.gadget.GadgetActivity.parseIntent(ctx)
+        )
+        org.junit.Assert.assertFalse(gadgetAct.shouldInterceptBack())
+        val gadgetAdapter = soko.ekibun.bangumi.ui.gadget.GadgetActivity.GadgetListAdapter({}, {}, { false })
+        gadgetAdapter.submitRows(
+            listOf(
+                soko.ekibun.bangumi.ui.gadget.GadgetActivity.GadgetRow.Header("启用的组件 (1)"),
+                soko.ekibun.bangumi.ui.gadget.GadgetActivity.GadgetRow.Item(
+                    soko.ekibun.bangumi.api.bangumi.GadgetApi.GadgetItem(
+                        id = 1143,
+                        title = "TinyGrail Exchange Plugin",
+                        description = "小圣杯",
+                        enabled = true
+                    )
+                )
+            )
+        )
+        val parent = FrameLayout(gadgetAct)
+        gadgetAdapter.onBindViewHolder(gadgetAdapter.onCreateViewHolder(parent, gadgetAdapter.getItemViewType(0)), 0)
+        gadgetAdapter.onBindViewHolder(gadgetAdapter.onCreateViewHolder(parent, gadgetAdapter.getItemViewType(1)), 1)
+
+        // 2. TinyGrail enabled -> verify menu, UserActivity 3rd tab, MonoActivity character card, TopicActivity crt card, TinyGrailActivity
+        soko.ekibun.bangumi.model.TinyGrailManager.setManualEnabled(true)
+
+        val tgAct = launchAndLayout(
+            soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity::class.java,
+            soko.ekibun.bangumi.ui.tinygrail.TinyGrailActivity.parseIntent(ctx)
+        )
+        org.junit.Assert.assertFalse(tgAct.shouldInterceptBack())
+
+        val mainOn = launchAndLayout(MainActivity::class.java, Intent(ctx, MainActivity::class.java))
+        val navView = mainOn.findViewById<com.google.android.material.navigation.NavigationView>(R.id.nav_view)
+        org.junit.Assert.assertTrue(navView.menu.findItem(R.id.nav_tinygrail).isVisible)
+
+        val userOn = launchAndLayout(UserActivity::class.java, UserActivity.parseIntent(ctx, "dibin"))
+        val userPager = userOn.findViewById<androidx.viewpager.widget.ViewPager>(R.id.item_pager)
+        org.junit.Assert.assertEquals(3, userPager.adapter?.count)
+
+        val monoCrtOn = launchAndLayout(
+            MonoActivity::class.java,
+            MonoActivity.parseIntent(ctx, MonoDetail.TYPE_CHARACTER, 1)
+        )
+        org.junit.Assert.assertEquals(View.VISIBLE, monoCrtOn.findViewById<View>(R.id.mono_tinygrail_container).visibility)
+
+        val monoPrsnOn = launchAndLayout(
+            MonoActivity::class.java,
+            MonoActivity.parseIntent(ctx, MonoDetail.TYPE_PERSON, 1)
+        )
+        org.junit.Assert.assertEquals(View.GONE, monoPrsnOn.findViewById<View>(R.id.mono_tinygrail_container).visibility)
+
+        val topicCrtOn = launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.TopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.TopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.api.bangumi.bean.Topic("crt", 1),
+                0
+            )
+        )
+        org.junit.Assert.assertEquals(View.VISIBLE, topicCrtOn.findViewById<View>(R.id.topic_tinygrail_container).visibility)
+
+        // Settings pref_tinygrail sub-screen
+        val tgPrefIntent = Intent(ctx, SettingsActivity::class.java).apply {
+            putExtra(SettingsActivity.EXTRA_PREF_SCREEN_KEY, "pref_tinygrail")
+            putExtra(SettingsActivity.EXTRA_PREF_SCREEN_TITLE, "小圣杯")
+        }
+        val tgPrefAct = launchAndLayout(SettingsActivity::class.java, tgPrefIntent)
+        org.junit.Assert.assertFalse(tgPrefAct.shouldInterceptBack())
+
+        // 3. TinyGrail disabled -> verify hidden across all pages
+        soko.ekibun.bangumi.model.TinyGrailManager.setManualEnabled(false)
+
+        val mainOff = launchAndLayout(MainActivity::class.java, Intent(ctx, MainActivity::class.java))
+        val navViewOff = mainOff.findViewById<com.google.android.material.navigation.NavigationView>(R.id.nav_view)
+        org.junit.Assert.assertFalse(navViewOff.menu.findItem(R.id.nav_tinygrail).isVisible)
+
+        val userOff = launchAndLayout(UserActivity::class.java, UserActivity.parseIntent(ctx, "dibin"))
+        val userPagerOff = userOff.findViewById<androidx.viewpager.widget.ViewPager>(R.id.item_pager)
+        org.junit.Assert.assertEquals(2, userPagerOff.adapter?.count)
+
+        val monoCrtOff = launchAndLayout(
+            MonoActivity::class.java,
+            MonoActivity.parseIntent(ctx, MonoDetail.TYPE_CHARACTER, 1)
+        )
+        org.junit.Assert.assertEquals(View.GONE, monoCrtOff.findViewById<View>(R.id.mono_tinygrail_container).visibility)
+
+        val topicCrtOff = launchAndLayout(
+            soko.ekibun.bangumi.ui.topic.TopicActivity::class.java,
+            soko.ekibun.bangumi.ui.topic.TopicActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.api.bangumi.bean.Topic("crt", 1),
+                0
+            )
+        )
+        org.junit.Assert.assertEquals(View.GONE, topicCrtOff.findViewById<View>(R.id.topic_tinygrail_container).visibility)
+    }
+
+    @Test
+    fun testAppUpdateFileProviderAndInstallerReceiver() {
+        val ctx = RuntimeEnvironment.application
+        val updatesDir = java.io.File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val dummyApk = java.io.File(updatesDir, "bangumi_test.apk").apply {
+            writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04))
+        }
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                ctx,
+                "soko.ekibun.bangumi.fileprovider",
+                dummyApk
+            )
+            org.junit.Assert.assertEquals("content", uri.scheme)
+            org.junit.Assert.assertTrue(uri.toString().contains("apk_updates/bangumi_test.apk"))
+
+            val host = launchAndLayout(MainActivity::class.java, Intent(ctx, MainActivity::class.java))
+            val confirmIntent = Intent("android.content.pm.action.CONFIRM_INSTALL").apply {
+                setPackage("com.android.packageinstaller")
+            }
+            val receiver = soko.ekibun.bangumi.util.AppUpdateInstallerReceiver()
+            val pendingBroadcast = Intent(soko.ekibun.bangumi.util.AppUpdateManager.ACTION_INSTALL_RESULT).apply {
+                putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION)
+                putExtra(Intent.EXTRA_INTENT, confirmIntent)
+                putExtra(soko.ekibun.bangumi.util.AppUpdateManager.EXTRA_APK_PATH, dummyApk.absolutePath)
+                putExtra(soko.ekibun.bangumi.util.AppUpdateManager.EXTRA_SESSION_ID, 42)
+            }
+            receiver.onReceive(ctx, pendingBroadcast)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+            val launched = org.robolectric.Shadows.shadowOf(host).nextStartedActivity
+                ?: org.robolectric.Shadows.shadowOf(ctx).nextStartedActivity
+            org.junit.Assert.assertNotNull("Expected confirmation intent to be launched", launched)
+            org.junit.Assert.assertEquals("android.content.pm.action.CONFIRM_INSTALL", launched.action)
+
+            val abortBroadcast = Intent(soko.ekibun.bangumi.util.AppUpdateManager.ACTION_INSTALL_RESULT).apply {
+                putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED)
+            }
+            receiver.onReceive(ctx, abortBroadcast)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        } finally {
+            dummyApk.delete()
+        }
     }
 }
