@@ -59,8 +59,8 @@ object Bangumi {
     fun htmlToPlainText(element: Element?): String {
         if (element == null) return ""
         val clone = element.clone()
-        clone.select("br").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
-        clone.select("p").forEach { it.after(org.jsoup.nodes.TextNode("\n")) }
+        clone.select("br").forEach { if (it.parentNode() != null) it.after(org.jsoup.nodes.TextNode("\n")) }
+        clone.select("p").forEach { if (it.parentNode() != null) it.after(org.jsoup.nodes.TextNode("\n")) }
         return clone.wholeText()
             .replace("\r\n", "\n")
             .lines()

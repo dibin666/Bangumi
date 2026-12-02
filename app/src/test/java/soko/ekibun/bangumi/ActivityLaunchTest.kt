@@ -272,4 +272,48 @@ class ActivityLaunchTest {
         org.junit.Assert.assertEquals(1f, photoView.scaleY, 0.001f)
         org.junit.Assert.assertEquals(1f, photoView.alpha, 0.001f)
     }
+
+    @Test
+    fun testLaunchLoginActivityAllModes() {
+        val ctx = RuntimeEnvironment.application
+
+        val login = launchAndLayout(
+            soko.ekibun.bangumi.ui.login.LoginActivity::class.java,
+            soko.ekibun.bangumi.ui.login.LoginActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.login.LoginActivity.MODE_LOGIN,
+                forAuthResult = true
+            )
+        )
+        org.junit.Assert.assertFalse(login.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.group_password).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.group_passkey).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.btn_reset_password).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, login.findViewById<View>(R.id.btn_signup).visibility)
+        org.junit.Assert.assertEquals(View.GONE, login.findViewById<View>(R.id.group_signup_extra).visibility)
+
+        val reset = launchAndLayout(
+            soko.ekibun.bangumi.ui.login.LoginActivity::class.java,
+            soko.ekibun.bangumi.ui.login.LoginActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.login.LoginActivity.MODE_RESET_PASSWORD
+            )
+        )
+        org.junit.Assert.assertFalse(reset.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.GONE, reset.findViewById<View>(R.id.group_password).visibility)
+        org.junit.Assert.assertEquals(View.GONE, reset.findViewById<View>(R.id.group_passkey).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, reset.findViewById<View>(R.id.text_reset_tip).visibility)
+
+        val signup = launchAndLayout(
+            soko.ekibun.bangumi.ui.login.LoginActivity::class.java,
+            soko.ekibun.bangumi.ui.login.LoginActivity.parseIntent(
+                ctx,
+                soko.ekibun.bangumi.ui.login.LoginActivity.MODE_SIGNUP
+            )
+        )
+        org.junit.Assert.assertFalse(signup.shouldInterceptBack())
+        org.junit.Assert.assertEquals(View.VISIBLE, signup.findViewById<View>(R.id.group_password).visibility)
+        org.junit.Assert.assertEquals(View.VISIBLE, signup.findViewById<View>(R.id.group_signup_extra).visibility)
+        org.junit.Assert.assertEquals(View.GONE, signup.findViewById<View>(R.id.group_passkey).visibility)
+    }
 }

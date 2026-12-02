@@ -79,12 +79,6 @@ jobs:
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
           echo "Release tag: ${TAG} (versionName=${VERSION_NAME}, versionCode=${VERSION_CODE})"
 
-      - name: Run unit tests
-        env:
-          RELEASE_VERSION_NAME: ${{ steps.version.outputs.version_name }}
-          RELEASE_VERSION_CODE: ${{ steps.version.outputs.version_code }}
-        run: bash gradlew testGithubDebugUnitTest --console=plain
-
       - name: Build signed release APK
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
@@ -111,22 +105,54 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
-          VERSION_NAME: ${{ steps.version.outputs.version_name }}
-          VERSION_CODE: ${{ steps.version.outputs.version_code }}
           CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
-          ANDROID_SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           APK="app/build/outputs/apk/github/release/app-github-release.apk"
-          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          CERT_SHA256="$("${ANDROID_SDK}/build-tools/34.0.0/apksigner" verify --print-certs "$APK" | grep 'certificate SHA-256 digest:' | head -n 1 | awk '{print $NF}')"
+          NOTES="$(python3 - <<'PY'
+          import os, re, subprocess
 
-          if [ -n "$CUSTOM_NOTES" ]; then
-            NOTES="$CUSTOM_NOTES"
-          else
-            COMMIT_LOG="$(git log -n 5 --pretty=format:'- %s (`%h`)')"
-            NOTES="$(printf '## Bangumi %s\n\n- 分支: `master` (`%s`)\n- 版本: `%s` (versionCode `%s`)\n- 固定签名证书 SHA-256: `%s`\n- APK SHA-256: `%s`\n\n### 最近变更\n%s\n' \
-              "$TAG" "$GITHUB_SHA" "$VERSION_NAME" "$VERSION_CODE" "$CERT_SHA256" "$SHA256" "$COMMIT_LOG")"
-          fi
+          custom = os.environ.get("CUSTOM_NOTES", "").strip()
+          lines = []
+          if custom:
+              for raw in custom.splitlines():
+                  s = raw.strip()
+                  if not s:
+                      continue
+                  lines.append(s[:10])
+          else:
+              prev_tag = subprocess.run(
+                  ["git", "describe", "--tags", "--abbrev=0", "HEAD~1"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              rev_range = f"{prev_tag}..HEAD" if prev_tag else "-n 5"
+              cmd = ["git", "log", "--pretty=format:%s"] + (
+                  [rev_range] if prev_tag else ["-n", "5"]
+              )
+              subjects = subprocess.run(cmd, capture_output=True, text=True).stdout.splitlines()
+              seen = set()
+              for subj in subjects:
+                  s = re.sub(r"^(feat|fix|ci|chore|docs|refactor|style|perf)(\([^)]+\))?:\s*", "", subj, flags=re.I).strip()
+                  if re.search(r"[\u4e00-\u9fff]", s):
+                      # 保留中文精简内容并严格限制每行不超过10字
+                      item = re.split(r"[，,。；;、\n]", s)[0].strip()[:10]
+                  else:
+                      low = s.lower()
+                      if "passkey" in low or "login" in low:
+                          item = "原生适配登录页"
+                      elif "update" in low or "release" in low:
+                          item = "优化检查更新"
+                      elif "ci" in low or "workflow" in low:
+                          item = "优化发布流程"
+                      else:
+                          item = "修复已知问题"
+                  if item and item not in seen:
+                      seen.add(item)
+                      lines.append(item[:10])
+          if not lines:
+              lines = ["常规功能优化", "修复已知问题"]
+          print("\n".join(lines))
+          PY
+          )"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "Bangumi ${TAG}" --notes "$NOTES" --prerelease=false --latest

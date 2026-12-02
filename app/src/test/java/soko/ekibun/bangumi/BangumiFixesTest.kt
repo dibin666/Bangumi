@@ -552,8 +552,23 @@ class BangumiFixesTest {
             WebActivity.resolveNativeRoute("https://bgm.tv/anime/list/alice/collect", "")
         )
 
+        // Auth pages route natively; token/verify subpaths remain in WebView
+        assertEquals(
+            WebActivity.NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_LOGIN),
+            WebActivity.resolveNativeRoute("https://bgm.tv/login", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_RESET_PASSWORD),
+            WebActivity.resolveNativeRoute("https://bgm.tv/reset_password", "")
+        )
+        assertEquals(
+            WebActivity.NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_SIGNUP),
+            WebActivity.resolveNativeRoute("https://bgm.tv/signup", "")
+        )
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/reset_password?token=abc123", ""))
+        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/signup/verify/123", ""))
+
         // Negative guards (MUST remain null -> handled by WebView)
-        assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/login", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/settings", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/pm/create.chii", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/rakuen/new_topic", ""))
@@ -674,5 +689,144 @@ class BangumiFixesTest {
             "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-361",
             soko.ekibun.bangumi.util.AppUtil.resolveReleaseDownloadUrl(fallbackRelease)
         )
+    }
+
+    @Test
+    fun testNativeAuthHtmlParsingAndPasskeyProtocol() {
+        val loginHtml = """
+            <form id="loginForm" method="post" name="login" action="/FollowTheRabbit">
+              <input type="hidden" name="formhash" value="b97e1403">
+              <input type="hidden" name="referer" value="/timeline">
+              <input type="hidden" name="dreferer" value="/">
+            </form>
+        """.trimIndent()
+        val state = soko.ekibun.bangumi.api.bangumi.BangumiAuthSession.parseFormState(loginHtml)
+        assertEquals("b97e1403", state.formhash)
+        assertEquals("/timeline", state.referer)
+        assertFalse(state.isCloudflareChallenge)
+
+        val errorHtml = """
+            <div id="colunmNotice">
+              <div class="message">
+                <h2>呜咕，出错了</h2>
+                <p class="text">验证码错误，请返回重试。</p>
+                <p class="tip_j">/ <a href="/">返回首页</a></p>
+              </div>
+            </div>
+        """.trimIndent()
+        val errNotice = soko.ekibun.bangumi.api.bangumi.BangumiAuthSession.parseNotice(errorHtml)
+        assertTrue(errNotice.isError)
+        assertEquals("呜咕，出错了", errNotice.title)
+        assertEquals("验证码错误，请返回重试。", errNotice.message)
+
+        val okResetHtml = """
+            <div id="colunmNotice">
+              <div class="message">
+                <h2>密码重置邮件已发送</h2>
+                <p class="text">请前往注册邮箱查收重置链接。</p>
+              </div>
+            </div>
+        """.trimIndent()
+        val okNotice = soko.ekibun.bangumi.api.bangumi.BangumiAuthSession.parseNotice(okResetHtml)
+        assertFalse(okNotice.isError)
+        assertEquals("请前往注册邮箱查收重置链接。", okNotice.message)
+
+        // Passkey options parsing -> unescaped https://bgm.tv clientDataJSON
+        val optionsJson = """{"rpId":"bgm.tv","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA","timeout":60000,"userVerification":"required"}"""
+        val req = soko.ekibun.bangumi.ui.login.PasskeyProtocol.parseRequestOptions(optionsJson)
+        assertEquals("z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA", req.challenge)
+        assertEquals(
+            """{"type":"webauthn.get","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA","origin":"https://bgm.tv","crossOrigin":false}""",
+            req.clientDataJson
+        )
+        assertTrue(req.requireUserVerification)
+
+        // Build synthetic authenticatorData: sha256("bgm.tv") + flags (UP|UV = 0x05) + 4-byte signCount
+        val rpHash = soko.ekibun.bangumi.ui.login.PasskeyProtocol.sha256("bgm.tv".toByteArray(Charsets.UTF_8))
+        val authData = ByteArray(37)
+        System.arraycopy(rpHash, 0, authData, 0, 32)
+        authData[32] = 0x05
+        val authDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(authData)
+        val credIdB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
+        val sigB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(byteArrayOf(9, 8, 7, 6, 5, 4, 3, 2))
+        val canonicalClientDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(
+            req.clientDataJson.toByteArray(Charsets.UTF_8)
+        )
+
+        // 1) Placeholder clientDataJSON restored to canonical bytes
+        val placeholderAssertion = """
+            {
+              "id": "$credIdB64",
+              "rawId": "$credIdB64",
+              "type": "public-key",
+              "response": {
+                "clientDataJSON": "<placeholder>",
+                "authenticatorData": "$authDataB64",
+                "signature": "$sigB64",
+                "userHandle": null
+              }
+            }
+        """.trimIndent()
+        val verified1 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
+            placeholderAssertion, req, "soko.ekibun.bangumi"
+        )
+        assertEquals(canonicalClientDataB64, verified1.getAsJsonObject("response").get("clientDataJSON").asString)
+
+        // 2) Provider-serialized clientDataJSON with androidPackageName restored cleanly
+        val providerClientData = """{"type":"webauthn.get","challenge":"${req.challenge}","origin":"https://bgm.tv","androidPackageName":"soko.ekibun.bangumi"}"""
+        val providerClientDataB64 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(
+            providerClientData.toByteArray(Charsets.UTF_8)
+        )
+        val providerAssertion = """
+            {
+              "id": "$credIdB64",
+              "rawId": "$credIdB64",
+              "type": "public-key",
+              "response": {
+                "clientDataJSON": "$providerClientDataB64",
+                "authenticatorData": "$authDataB64",
+                "signature": "$sigB64"
+              }
+            }
+        """.trimIndent()
+        val verified2 = soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
+            providerAssertion, req, "soko.ekibun.bangumi"
+        )
+        assertEquals(canonicalClientDataB64, verified2.getAsJsonObject("response").get("clientDataJSON").asString)
+
+        // 3) Reject wrong rpId in options
+        var rejectedRp = false
+        try {
+            soko.ekibun.bangumi.ui.login.PasskeyProtocol.parseRequestOptions(
+                """{"rpId":"evil.example","challenge":"z0uqEvFsZ67dabzcmcJZiKEWOSawQQ8R7bKQxjxVxDA"}"""
+            )
+        } catch (_: IllegalArgumentException) {
+            rejectedRp = true
+        }
+        assertTrue(rejectedRp)
+
+        // 4) Reject missing UV flag when required
+        val authDataNoUv = authData.copyOf().also { it[32] = 0x01 }
+        val noUvAssertion = """
+            {
+              "id": "$credIdB64",
+              "rawId": "$credIdB64",
+              "type": "public-key",
+              "response": {
+                "clientDataJSON": "$canonicalClientDataB64",
+                "authenticatorData": "${soko.ekibun.bangumi.ui.login.PasskeyProtocol.encodeBase64Url(authDataNoUv)}",
+                "signature": "$sigB64"
+              }
+            }
+        """.trimIndent()
+        var rejectedUv = false
+        try {
+            soko.ekibun.bangumi.ui.login.PasskeyProtocol.validateAssertionResponse(
+                noUvAssertion, req, "soko.ekibun.bangumi"
+            )
+        } catch (_: IllegalArgumentException) {
+            rejectedUv = true
+        }
+        assertTrue(rejectedUv)
     }
 }

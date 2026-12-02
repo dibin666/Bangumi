@@ -137,7 +137,14 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             setResult(Activity.RESULT_CANCELED, null)
             title = getString(R.string.login)
             val authUrl = "${Bangumi.SERVER}/login"
-            val acceptList = arrayOf(authUrl, "${Bangumi.SERVER}/FollowTheRabbit", "${Bangumi.SERVER}/signup")
+            val acceptList = arrayOf(
+                authUrl,
+                "${Bangumi.SERVER}/FollowTheRabbit",
+                "${Bangumi.SERVER}/signup",
+                "${Bangumi.SERVER}/RedPill",
+                "${Bangumi.SERVER}/reset_password",
+                "${Bangumi.SERVER}/passkey"
+            )
 
             webview.shouldOverrideUrlLoading = { _: WebView, url: String ->
                 Log.v("webview", "shouldOverrideUrlLoading url=${url}")
@@ -252,6 +259,7 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             val subjectType: String? = null,
             val collectionStatus: String? = null
         ) : NativeRoute()
+        data class LoginRoute(val mode: String) : NativeRoute()
     }
 
     companion object {
@@ -260,13 +268,22 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
         const val IS_AUTH = "auth"
         const val OPEN_URL = "openUrl"
         /**
-         * 启动验证
+         * 启动原生登录验证
          * @param context Activity
          */
         fun startActivityForAuth(context: Activity) {
+            soko.ekibun.bangumi.ui.login.LoginActivity.startActivityForAuth(context, REQUEST_AUTH)
+        }
+
+        /**
+         * 启动网页兜底登录验证
+         * @param context Activity
+         * @param requestCode Int
+         */
+        fun startActivityForWebAuth(context: Activity, requestCode: Int = REQUEST_AUTH) {
             val intent = Intent(context, WebActivity::class.java)
             intent.putExtra(IS_AUTH, true)
-            context.startActivityForResult(intent, REQUEST_AUTH)
+            context.startActivityForResult(intent, requestCode)
         }
 
         /**
@@ -391,9 +408,19 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
             val cleanPath = rawPath.trimEnd('/')
             val query = uri?.rawQuery ?: url.substringAfter("?", "")
 
-            // Exclude edit/create/auth/settings pages so they stay in WebView
+            // Native auth pages (keep token/verify subpaths in WebView)
+            if (!query.contains("token=", ignoreCase = true)) {
+                when (cleanPath) {
+                    "/login" -> return NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_LOGIN)
+                    "/reset_password" -> return NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_RESET_PASSWORD)
+                    "/signup" -> return NativeRoute.LoginRoute(soko.ekibun.bangumi.ui.login.LoginActivity.MODE_SIGNUP)
+                }
+            }
+
+            // Exclude edit/create/auth-subpath/settings pages so they stay in WebView
             if (cleanPath.startsWith("/login") ||
                 cleanPath.startsWith("/signup") ||
+                cleanPath.startsWith("/reset_password") ||
                 cleanPath.startsWith("/settings") ||
                 cleanPath.startsWith("/logout") ||
                 cleanPath.startsWith("/erase/") ||
@@ -548,6 +575,9 @@ class WebActivity : BaseActivity(R.layout.activity_web) {
                 is NativeRoute.GroupRoute -> soko.ekibun.bangumi.ui.group.GroupActivity.parseIntent(context, route.groupId)
                 is NativeRoute.UserRoute -> soko.ekibun.bangumi.ui.user.UserActivity.parseIntent(
                     context, route.username, route.tab, route.subjectType, route.collectionStatus
+                )
+                is NativeRoute.LoginRoute -> soko.ekibun.bangumi.ui.login.LoginActivity.parseIntent(
+                    context, route.mode
                 )
                 null -> null
             }
