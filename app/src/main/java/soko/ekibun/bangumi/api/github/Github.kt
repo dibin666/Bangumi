@@ -18,6 +18,10 @@ import java.util.LinkedList
 object Github {
 
     private const val GITHUB_SERVER_API = "https://api.github.com"
+    const val REPO_OWNER = "dibin666"
+    const val REPO_NAME = "Bangumi"
+    const val REPO_URL = "https://github.com/$REPO_OWNER/$REPO_NAME"
+    const val RELEASES_API_URL = "$GITHUB_SERVER_API/repos/$REPO_OWNER/$REPO_NAME/releases"
 
     /**
      * 获取版本列表
@@ -25,10 +29,8 @@ object Github {
     suspend fun releases(): List<Release> {
         return withContext(Dispatchers.IO) {
             JsonUtil.toEntity<List<Release>>(
-                HttpUtil.fetch(
-                    "$GITHUB_SERVER_API/repos/ekibun/Bangumi/releases"
-                ).body!!.string()
-            )!!
+                HttpUtil.fetch(RELEASES_API_URL).body?.string().orEmpty()
+            ) ?: emptyList()
         }
     }
 

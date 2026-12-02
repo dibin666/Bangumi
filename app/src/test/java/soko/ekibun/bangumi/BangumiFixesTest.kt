@@ -563,4 +563,116 @@ class BangumiFixesTest {
         assertNull(WebActivity.resolveNativeRoute("https://doujin.bgm.tv/subject/123", ""))
         assertNull(WebActivity.resolveNativeRoute("https://bgm.tv/user/alice", "https://bgm.tv/user/alice"))
     }
+
+    @Test
+    fun testInAppUpdateRepositoryAndVersionComparison() {
+        assertEquals(
+            "https://api.github.com/repos/dibin666/Bangumi/releases",
+            soko.ekibun.bangumi.api.github.Github.RELEASES_API_URL
+        )
+        assertEquals(
+            "https://github.com/dibin666/Bangumi",
+            soko.ekibun.bangumi.api.github.Github.REPO_URL
+        )
+
+        // Same version -> no update prompt
+        assertFalse(
+            soko.ekibun.bangumi.util.AppUtil.isNewerRelease(
+                tag = "alpha20261201-360",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        // Older upstream or previous version -> no update prompt
+        assertFalse(
+            soko.ekibun.bangumi.util.AppUtil.isNewerRelease(
+                tag = "alpha20250906-356",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        // Legacy prerelease tag without numeric versionCode on same day -> no update prompt
+        assertFalse(
+            soko.ekibun.bangumi.util.AppUtil.isNewerRelease(
+                tag = "alpha20261201-r3",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        // Newer versionCode on same day -> update available
+        assertTrue(
+            soko.ekibun.bangumi.util.AppUtil.isNewerRelease(
+                tag = "alpha20261201-361",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        // Newer date and versionCode -> update available
+        assertTrue(
+            soko.ekibun.bangumi.util.AppUtil.isNewerRelease(
+                tag = "alpha20261202-361",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+
+        // checkIgnore == true respects ignoredTag; checkIgnore == false (manual check) overrides it
+        assertFalse(
+            soko.ekibun.bangumi.util.AppUtil.shouldPromptUpdate(
+                tag = "alpha20261202-361",
+                checkIgnore = true,
+                ignoredTag = "alpha20261202-361",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        assertTrue(
+            soko.ekibun.bangumi.util.AppUtil.shouldPromptUpdate(
+                tag = "alpha20261202-361",
+                checkIgnore = true,
+                ignoredTag = "alpha20261201-360",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+        assertTrue(
+            soko.ekibun.bangumi.util.AppUtil.shouldPromptUpdate(
+                tag = "alpha20261202-361",
+                checkIgnore = false,
+                ignoredTag = "alpha20261202-361",
+                currentVersionName = "alpha20261201",
+                currentVersionCode = 360
+            )
+        )
+
+        // Download URL prefers .apk asset and falls back to html_url
+        val apkRelease = soko.ekibun.bangumi.api.github.bean.Release(
+            tag_name = "alpha20261202-361",
+            html_url = "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-361",
+            assets = listOf(
+                soko.ekibun.bangumi.api.github.bean.Release.Assets(
+                    name = "SHA256SUMS.txt",
+                    browser_download_url = "https://github.com/dibin666/Bangumi/releases/download/alpha20261202-361/SHA256SUMS.txt"
+                ),
+                soko.ekibun.bangumi.api.github.bean.Release.Assets(
+                    name = "app-github-release.apk",
+                    browser_download_url = "https://github.com/dibin666/Bangumi/releases/download/alpha20261202-361/app-github-release.apk"
+                )
+            )
+        )
+        assertEquals(
+            "https://github.com/dibin666/Bangumi/releases/download/alpha20261202-361/app-github-release.apk",
+            soko.ekibun.bangumi.util.AppUtil.resolveReleaseDownloadUrl(apkRelease)
+        )
+
+        val fallbackRelease = soko.ekibun.bangumi.api.github.bean.Release(
+            tag_name = "alpha20261202-361",
+            html_url = "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-361",
+            assets = emptyList()
+        )
+        assertEquals(
+            "https://github.com/dibin666/Bangumi/releases/tag/alpha20261202-361",
+            soko.ekibun.bangumi.util.AppUtil.resolveReleaseDownloadUrl(fallbackRelease)
+        )
+    }
 }

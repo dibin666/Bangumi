@@ -17,6 +17,7 @@ import androidx.preference.PreferenceScreen
 import soko.ekibun.bangumi.App
 import soko.ekibun.bangumi.BuildConfig
 import soko.ekibun.bangumi.R
+import soko.ekibun.bangumi.api.github.Github
 import soko.ekibun.bangumi.model.ThemeModel
 import soko.ekibun.bangumi.ui.view.BaseActivity
 import soko.ekibun.bangumi.ui.view.BaseFragmentActivity
@@ -147,7 +148,7 @@ class SettingsActivity : BaseFragmentActivity(), PreferenceFragmentCompat.OnPref
                     WebActivity.launchUrl(it, "https://bgm.tv/group/topic/346386", "")
                 }
                 "github_page" -> activity?.let {
-                    WebActivity.launchUrl(it, "https://github.com/ekibun/Bangumi", "")
+                    WebActivity.launchUrl(it, Github.REPO_URL, "")
                 }
             }
 

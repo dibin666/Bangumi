@@ -6,11 +6,13 @@ apply plugin: "kotlin-android-extensions"
 
 apply plugin: "kotlin-kapt"
 
-def cmd = "git rev-list HEAD --count"
-def gitVersion = cmd.execute().text.trim().toInteger()
+def gitVersion = (project.findProperty("RELEASE_VERSION_CODE")
+        ?: System.getenv("RELEASE_VERSION_CODE")
+        ?: "git rev-list HEAD --count".execute().text.trim()).toInteger()
 
-static def getAlphaVersionName() {
-    "alpha" + new Date().format("yyyyMMdd")
+def resolveAlphaVersionName = {
+    def override = project.findProperty("RELEASE_VERSION_NAME") ?: System.getenv("RELEASE_VERSION_NAME")
+    override ? override.toString() : ("alpha" + new Date().format("yyyyMMdd"))
 }
 
 android {
@@ -27,7 +29,7 @@ android {
         minSdkVersion 22
         targetSdkVersion 30
         versionCode gitVersion
-        versionName getAlphaVersionName()
+        versionName resolveAlphaVersionName()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "boolean", "AUTO_UPDATES", "true"
 
@@ -48,6 +50,20 @@ android {
                 storePassword 'ekibun'
             }
         }
+        release {
+            def storeFilePath = project.findProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
+            def storePwd = project.findProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD")
+            def alias = project.findProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
+            def keyPwd = project.findProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
+            if (storeFilePath && new File(storeFilePath.toString()).exists() && storePwd && alias && keyPwd) {
+                storeFile new File(storeFilePath.toString())
+                storePassword storePwd.toString()
+                keyAlias alias.toString()
+                keyPassword keyPwd.toString()
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
+        }
     }
 
     compileOptions{
@@ -63,6 +79,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     flavorDimensions "versionCode"
@@ -75,8 +94,13 @@ android {
         unitTests {
             includeAndroidResources = true
             all {
-                systemProperty "robolectric.dependency.repo.url", "https://maven.aliyun.com/repository/public"
-                systemProperty "robolectric.dependency.repo.id", "aliyun"
+                if (System.getenv("CI") == "true") {
+                    systemProperty "robolectric.dependency.repo.url", "https://repo1.maven.org/maven2"
+                    systemProperty "robolectric.dependency.repo.id", "central"
+                } else {
+                    systemProperty "robolectric.dependency.repo.url", "https://maven.aliyun.com/repository/public"
+                    systemProperty "robolectric.dependency.repo.id", "aliyun"
+                }
             }
         }
     }

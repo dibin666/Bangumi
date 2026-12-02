@@ -13,6 +13,7 @@ import soko.ekibun.bangumi.App
 import soko.ekibun.bangumi.BuildConfig
 import soko.ekibun.bangumi.R
 import soko.ekibun.bangumi.api.github.Github
+import soko.ekibun.bangumi.api.github.bean.Release
 import soko.ekibun.bangumi.ui.view.BaseActivity
 import soko.ekibun.bangumi.ui.web.WebActivity
 import java.io.File
@@ -114,6 +115,45 @@ object AppUtil {
         }catch(e: Exception){ e.printStackTrace() }
     }
 
+    internal fun isNewerRelease(
+        tag: String?,
+        currentVersionName: String = BuildConfig.VERSION_NAME,
+        currentVersionCode: Int = BuildConfig.VERSION_CODE
+    ): Boolean {
+        if (tag.isNullOrBlank()) return false
+        val version = tag.split("-")
+        val versionName = version.getOrNull(0) ?: ""
+        val versionCode = version.getOrNull(1)?.toIntOrNull()
+        return when {
+            versionCode != null && versionCode > 0 ->
+                versionCode > currentVersionCode ||
+                    (versionCode == currentVersionCode && versionName > currentVersionName)
+            else -> versionName > currentVersionName
+        }
+    }
+
+    internal fun shouldPromptUpdate(
+        tag: String?,
+        checkIgnore: Boolean,
+        ignoredTag: String?,
+        currentVersionName: String = BuildConfig.VERSION_NAME,
+        currentVersionCode: Int = BuildConfig.VERSION_CODE
+    ): Boolean {
+        return isNewerRelease(tag, currentVersionName, currentVersionCode) &&
+            (!checkIgnore || ignoredTag != tag)
+    }
+
+    internal fun resolveReleaseDownloadUrl(release: Release): String? {
+        return release.assets
+            ?.firstOrNull {
+                it.name?.endsWith(".apk", ignoreCase = true) == true &&
+                    !it.browser_download_url.isNullOrBlank()
+            }
+            ?.browser_download_url
+            ?: release.assets?.firstOrNull { !it.browser_download_url.isNullOrBlank() }?.browser_download_url
+            ?: release.html_url?.takeIf { it.isNotBlank() }
+    }
+
     /**
      * 检测更新
      * @param activity Activity
@@ -124,34 +164,31 @@ object AppUtil {
         when (BuildConfig.FLAVOR) {
             "github" -> {
                 activity.subscribe {
-                    val releases = Github.releases()
-                    val release = releases.firstOrNull() ?: return@subscribe
-                    val checkNew = { tag: String? ->
-                        val version = tag?.split("-")
-                        val versionName = version?.getOrNull(0) ?: ""
-                        val versionCode = version?.getOrNull(1)?.toIntOrNull() ?: 0
-                        versionName > BuildConfig.VERSION_NAME || versionCode > BuildConfig.VERSION_CODE
+                    val releases = Github.releases().filter { it.draft != true && it.prerelease != true }
+                    val release = releases.firstOrNull() ?: run {
+                        onLatest()
+                        return@subscribe
                     }
-                    if (checkNew(release.tag_name) && (checkIgnore || App.app.sp.getString(
-                            "ignore_tag",
-                            ""
-                        ) != release.tag_name)
-                    )
+                    if (shouldPromptUpdate(
+                            tag = release.tag_name,
+                            checkIgnore = checkIgnore,
+                            ignoredTag = App.app.sp.getString("ignore_tag", "")
+                        )
+                    ) {
+                        val changelog = releases
+                            .filter { isNewerRelease(it.tag_name) }
+                            .joinToString("\n\n") { "${it.tag_name}\n${it.body.orEmpty()}" }
                         AlertDialog.Builder(activity)
                             .setTitle(activity.getString(R.string.parse_new_version, release.tag_name))
-                            .setMessage(releases.filter { checkNew(it.tag_name) }
-                                .map { "${it.tag_name}\n${it.body}" }
-                                .reduce { acc, s -> "$acc\n$s" })
+                            .setMessage(changelog)
                             .setPositiveButton(R.string.download) { _, _ ->
-                                WebActivity.launchUrl(
-                                    activity,
-                                    release.assets?.firstOrNull()?.browser_download_url,
-                                    ""
-                                )
+                                resolveReleaseDownloadUrl(release)?.let { url ->
+                                    WebActivity.launchUrl(activity, url, "")
+                                }
                             }.setNegativeButton(R.string.ignore) { _, _ ->
                                 App.app.sp.edit().putString("ignore_tag", release.tag_name).apply()
                             }.show()
-                    else {
+                    } else {
                         onLatest()
                     }
                 }

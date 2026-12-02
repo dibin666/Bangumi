@@ -9,6 +9,9 @@ package soko.ekibun.bangumi.api.github.bean
  */
 data class Release(
         val tag_name: String? = null,
+        val html_url: String? = null,
+        val draft: Boolean? = null,
+        val prerelease: Boolean? = null,
         val assets: List<Assets>? = null,
         val body: String? = null
 ){
