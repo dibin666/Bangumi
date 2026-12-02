@@ -1,6 +1,7 @@
 package soko.ekibun.bangumi.api.bangumi
 
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -105,6 +106,8 @@ object NewTopicApi {
                 parseGroupLinksHtml(html).forEach { opt ->
                     result.putIfAbsent(opt.id, opt)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 // Ignore individual source failures
             }
@@ -129,6 +132,8 @@ object NewTopicApi {
                 ?: return@withContext null
             if (title.isEmpty()) return@withContext null
             TargetOption(TYPE_GROUP, clean, title, "小组标识: $clean")
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -147,6 +152,8 @@ object NewTopicApi {
                 HttpUtil.RequestOption(useCookie = false)
             ).body?.string().orEmpty()
             parseSubjectSearchJson(body)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
@@ -157,6 +164,8 @@ object NewTopicApi {
                 val orig = subj.name.orEmpty().takeIf { it.isNotEmpty() && it != display }.orEmpty()
                 TargetOption(TYPE_SUBJECT, subj.id.toString(), display, orig)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }

@@ -43,6 +43,16 @@ class TinyGrailCharacterCardHelper(
         if (isTopicPage) TinyGrailManager.isTopicCrtCollapsed() else TinyGrailManager.isCharacterCollapsed()
 
     init {
+        if (isTopicPage) {
+            rootView.findViewById<View>(R.id.tg_embed_top_divider)?.visibility = View.GONE
+            rootView.findViewById<View>(R.id.tg_embed_bottom_divider)?.visibility = View.VISIBLE
+            rootView.setPadding(
+                rootView.paddingLeft,
+                ResourceUtil.toPixels(12f),
+                rootView.paddingRight,
+                0
+            )
+        }
         applyCollapsedState()
         toggleTv.setOnClickListener {
             collapsed = !collapsed

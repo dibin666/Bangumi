@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -169,6 +170,8 @@ object TinyGrailApi {
                 return failure(code, json, "获取用户资产失败", isSelfAssets = username.isNullOrBlank())
             }
             TinyGrailResult(true, parseUserAssets(v))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "网络请求失败")
         }
@@ -182,6 +185,8 @@ object TinyGrailApi {
             }
             TinyGrailManager.clearAccessToken()
             TinyGrailResult(true, Unit, "已退出小圣杯登录")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "退出登录失败")
         }
@@ -200,6 +205,8 @@ object TinyGrailApi {
                 return failure(code, json, "获取次数失败")
             }
             TinyGrailResult(true, json.intVal("Value", 0))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取次数失败")
         }
@@ -222,6 +229,8 @@ object TinyGrailApi {
                     tax = v.doubleVal("Tax", 0.0)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取股息预测失败")
         }
@@ -243,6 +252,8 @@ object TinyGrailApi {
             } else {
                 TinyGrailResult(true, emptyList(), json.str("Value").ifEmpty { "刮刮乐成功" })
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "刮刮乐施法失败")
         }
@@ -256,6 +267,8 @@ object TinyGrailApi {
                 return failure(code, json, "发送红包失败")
             }
             TinyGrailResult(true, json.str("Value").ifEmpty { "红包发送成功" })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "发送红包失败")
         }
@@ -292,6 +305,8 @@ object TinyGrailApi {
                     totalItems = v.intVal("TotalItems", items.size)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取红包记录失败")
         }
@@ -330,6 +345,7 @@ object TinyGrailApi {
                     id = o.intVal("Id"),
                     change = o.doubleVal("Change", 0.0),
                     balance = o.doubleVal("Balance", 0.0),
+                    amount = o.intVal("Amount", 0),
                     logTime = o.str("LogTime"),
                     description = TinyGrailFormat.unescapeHtml(o.str("Description")),
                     type = o.intVal("Type"),
@@ -345,6 +361,8 @@ object TinyGrailApi {
                     totalItems = v.intVal("TotalItems", items.size)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取资金日志失败")
         }
@@ -370,6 +388,8 @@ object TinyGrailApi {
                     totalItems = v.intVal("TotalItems", items.size)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取拍卖列表失败")
         }
@@ -415,6 +435,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseUserAssets(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取番市首富失败")
         }
@@ -462,6 +484,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseCharacter(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "批量获取角色失败")
         }
@@ -479,6 +503,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseAuction(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取拍卖信息失败")
         }
@@ -498,6 +524,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseCharacter(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "搜索角色失败")
         }
@@ -513,6 +541,8 @@ object TinyGrailApi {
                 return failure(code, json, "该角色尚未开启小圣杯")
             }
             TinyGrailResult(true, parseCharacter(v))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取角色信息失败")
         }
@@ -525,6 +555,8 @@ object TinyGrailApi {
                 return failure(code, json, "获取奖池失败")
             }
             TinyGrailResult(true, json.intVal("Value", 0))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取奖池失败")
         }
@@ -548,6 +580,8 @@ object TinyGrailApi {
                     bidHistory = parseTradeRecordArray(v.arr("BidHistory"))
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取持仓信息失败")
         }
@@ -563,6 +597,8 @@ object TinyGrailApi {
             val asks = parseDepthOrderArray(v.arr("Asks")).filter { it.amount > 0 }
             val bids = parseDepthOrderArray(v.arr("Bids")).filter { it.amount > 0 }
             TinyGrailResult(true, TinyGrailDepth(asks = asks, bids = bids))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取深度信息失败")
         }
@@ -591,6 +627,8 @@ object TinyGrailApi {
             val v = json.obj("Value")
             val amount = v?.doubleVal("Amount", 0.0) ?: json.doubleVal("Value", 0.0)
             TinyGrailResult(true, amount)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取ICO信息失败")
         }
@@ -613,6 +651,8 @@ object TinyGrailApi {
                     totalItems = v.intVal("TotalItems", items.size)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取成交记录失败")
         }
@@ -629,6 +669,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseAuction(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取往期拍卖失败")
         }
@@ -678,6 +720,8 @@ object TinyGrailApi {
                 return failure(code, json, "修改台词失败")
             }
             TinyGrailResult(true, "台词已更新")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "修改台词失败")
         }
@@ -696,6 +740,8 @@ object TinyGrailApi {
             }
             val value = json.str("Value").ifEmpty { json.str("Message") }
             TinyGrailResult(true, value, value)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: defaultError)
         }
@@ -715,6 +761,8 @@ object TinyGrailApi {
                 ?: json.str("Message").takeIf { it.isNotBlank() && it != "null" }
                 ?: defaultOk
             TinyGrailResult(true, msg, msg)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: defaultError)
         }
@@ -731,6 +779,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseCharacter(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: defaultErr)
         }
@@ -747,6 +797,8 @@ object TinyGrailApi {
                 if (el.isJsonObject) parseTemple(el.asJsonObject) else null
             }
             TinyGrailResult(true, list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: defaultErr)
         }
@@ -784,6 +836,8 @@ object TinyGrailApi {
                 }
                 TinyGrailResult(true, TinyGrailPage(items, page, 1, items.size))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取角色列表失败")
         }
@@ -821,6 +875,8 @@ object TinyGrailApi {
                 }
                 TinyGrailResult(true, TinyGrailPage(items, page, 1, items.size))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取圣殿列表失败")
         }
@@ -857,6 +913,8 @@ object TinyGrailApi {
                     totalItems = v.intVal("TotalItems", items.size)
                 )
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TinyGrailResult(false, message = e.message ?: "获取股东列表失败")
         }

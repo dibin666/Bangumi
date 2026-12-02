@@ -151,8 +151,8 @@ data class TinyGrailTemple(
     val link: TinyGrailTemple? = null
 ) {
     val displayCharacterName: String get() = characterName.ifEmpty { name }.ifEmpty { "#$characterId" }
-    val displayCover: String get() = TinyGrailFormat.normalizeImageUrl(largeCover.ifEmpty { cover }.ifEmpty { avatar })
-    val thumbCover: String get() = TinyGrailFormat.normalizeImageUrl(cover.ifEmpty { largeCover }.ifEmpty { avatar })
+    val displayCover: String get() = TinyGrailFormat.normalizeCoverUrl(largeCover.ifEmpty { cover }.ifEmpty { avatar }, large = true)
+    val thumbCover: String get() = TinyGrailFormat.normalizeCoverUrl(cover.ifEmpty { largeCover }.ifEmpty { avatar }, large = false)
 }
 
 data class TinyGrailHolder(
@@ -188,6 +188,7 @@ data class TinyGrailBalanceLog(
     val id: Int = 0,
     val change: Double = 0.0,
     val balance: Double = 0.0,
+    val amount: Int = 0,
     val logTime: String = "",
     val description: String = "",
     val type: Int = 0,
@@ -214,7 +215,26 @@ data class TinyGrailRedPacketLog(
 )
 
 object TinyGrailFormat {
-    private const val OSS_HOST = "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/"
+    private const val CDN_HOST = "https://tinygrail.mange.cn/"
+    private const val OSS_HOST_HTTPS = "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/"
+    private const val OSS_HOST_HTTP = "http://tinygrail.oss-cn-hangzhou.aliyuncs.com/"
+    private const val CDN_HOST_HTTP = "http://tinygrail.mange.cn/"
+    private const val CDN_HOST_PROTO_REL = "//tinygrail.mange.cn/"
+    private val GIF_REGEX = Regex("""\.gif(?:!w\d+)?(?:[?#]|$)""", RegexOption.IGNORE_CASE)
+    private val GIF_STRIP_WIDTH_REGEX = Regex("""(\.gif)!w\d+(?=[?#]|$)""", RegexOption.IGNORE_CASE)
+    private val WIDTH_SUFFIX_REGEX = Regex("""!w\d+(?=[?#]|$)""", RegexOption.IGNORE_CASE)
+    private val CHARA_ID_TAG_REGEX = Regex("""#(\d+)""")
+
+    /**
+     * 与官方 BalanceLog `parseDescription` 一致，从日志描述中提取 `#角色ID`（非 RelatedId）。
+     */
+    fun extractCharacterIds(description: String?): List<Int> {
+        if (description.isNullOrEmpty()) return emptyList()
+        return CHARA_ID_TAG_REGEX.findAll(description)
+            .mapNotNull { it.groupValues[1].toIntOrNull()?.takeIf { id -> id > 0 } }
+            .distinct()
+            .toList()
+    }
 
     /**
      * 与官方 src/utils/ico.js 完全一致的 ICO 等级/发行价/发行量预测算法
@@ -248,15 +268,114 @@ object TinyGrailFormat {
         }
     }
 
-    fun normalizeImageUrl(raw: String?): String {
-        val url = raw?.trim().orEmpty()
+    private fun appendCdnWidth(url: String, width: Int): String {
+        if (GIF_REGEX.containsMatchIn(url)) {
+            return GIF_STRIP_WIDTH_REGEX.replace(url, "$1")
+        }
+        if (WIDTH_SUFFIX_REGEX.containsMatchIn(url) || url.contains('?')) {
+            return url
+        }
+        return "$url!w$width"
+    }
+
+    /**
+     * 与官方 userscript `getCover` 保持一致的圣殿封面 CDN 地址归一化：
+     * Aliyun OSS 直链返回 403，必须改写到 https://tinygrail.mange.cn/ 并附带 !w150 / !w480（GIF 保留原图）。
+     */
+    fun normalizeCoverUrl(raw: String?, large: Boolean = false): String {
+        var url = raw?.trim().orEmpty()
         if (url.isEmpty() || url == "null") return ""
+        val isGif = GIF_REGEX.containsMatchIn(url)
+        if (isGif) {
+            url = GIF_STRIP_WIDTH_REGEX.replace(url, "$1")
+        }
+        val width = if (large) 480 else 150
+        if (url.contains("/crt/")) {
+            val normalized = when {
+                url.startsWith("//") -> "https:$url"
+                url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
+                url.startsWith("/") -> "https://lain.bgm.tv$url"
+                else -> url
+            }
+            return when {
+                large && normalized.contains("/crt/m/") -> normalized.replace("/crt/m/", "/crt/l/")
+                large && normalized.contains("/crt/g/") -> normalized.replace("/crt/g/", "/crt/l/")
+                !large && normalized.contains("/crt/g/") -> normalized.replace("/crt/g/", "/crt/m/")
+                else -> normalized
+            }
+        }
         return when {
+            url.startsWith(OSS_HOST_HTTPS, ignoreCase = true) -> {
+                val path = url.substring(OSS_HOST_HTTPS.length).trimStart('/')
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith(OSS_HOST_HTTP, ignoreCase = true) -> {
+                val path = url.substring(OSS_HOST_HTTP.length).trimStart('/')
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith(CDN_HOST, ignoreCase = true) -> appendCdnWidth(url, width)
+            url.startsWith(CDN_HOST_HTTP, ignoreCase = true) -> {
+                val path = url.substring(CDN_HOST_HTTP.length).trimStart('/')
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith(CDN_HOST_PROTO_REL, ignoreCase = true) -> {
+                val path = url.substring(CDN_HOST_PROTO_REL.length).trimStart('/')
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith("/cover/", ignoreCase = true) || url.startsWith("cover/", ignoreCase = true) -> {
+                appendCdnWidth("$CDN_HOST${url.trimStart('/')}", width)
+            }
+            url.startsWith("/avatar/", ignoreCase = true) || url.startsWith("avatar/", ignoreCase = true) -> {
+                appendCdnWidth("$CDN_HOST${url.trimStart('/')}", 120)
+            }
             url.startsWith("//") -> "https:$url"
             url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
             url.startsWith("https://") -> url
             url.startsWith("/") -> "https://lain.bgm.tv$url"
-            else -> "$OSS_HOST$url"
+            else -> appendCdnWidth("$CDN_HOST$url", width)
+        }
+    }
+
+    /**
+     * 归一化头像、角色图与通用小圣杯图片地址（幂等），自动将 Aliyun OSS 及相对 /cover /avatar 路径改写到 CDN。
+     */
+    fun normalizeImageUrl(raw: String?): String {
+        var url = raw?.trim().orEmpty()
+        if (url.isEmpty() || url == "null") return ""
+        if (GIF_REGEX.containsMatchIn(url)) {
+            url = GIF_STRIP_WIDTH_REGEX.replace(url, "$1")
+        }
+        return when {
+            url.startsWith(OSS_HOST_HTTPS, ignoreCase = true) -> {
+                val path = url.substring(OSS_HOST_HTTPS.length).trimStart('/')
+                val width = if (path.startsWith("cover/", ignoreCase = true)) 150 else 120
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith(OSS_HOST_HTTP, ignoreCase = true) -> {
+                val path = url.substring(OSS_HOST_HTTP.length).trimStart('/')
+                val width = if (path.startsWith("cover/", ignoreCase = true)) 150 else 120
+                appendCdnWidth("$CDN_HOST$path", width)
+            }
+            url.startsWith(CDN_HOST, ignoreCase = true) -> url
+            url.startsWith(CDN_HOST_HTTP, ignoreCase = true) -> {
+                val path = url.substring(CDN_HOST_HTTP.length).trimStart('/')
+                "$CDN_HOST$path"
+            }
+            url.startsWith(CDN_HOST_PROTO_REL, ignoreCase = true) -> {
+                val path = url.substring(CDN_HOST_PROTO_REL.length).trimStart('/')
+                "$CDN_HOST$path"
+            }
+            url.startsWith("/cover/", ignoreCase = true) || url.startsWith("cover/", ignoreCase = true) -> {
+                appendCdnWidth("$CDN_HOST${url.trimStart('/')}", 150)
+            }
+            url.startsWith("/avatar/", ignoreCase = true) || url.startsWith("avatar/", ignoreCase = true) -> {
+                appendCdnWidth("$CDN_HOST${url.trimStart('/')}", 120)
+            }
+            url.startsWith("//") -> "https:$url"
+            url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
+            url.startsWith("https://") -> url
+            url.startsWith("/") -> "https://lain.bgm.tv$url"
+            else -> "$CDN_HOST$url"
         }
     }
 

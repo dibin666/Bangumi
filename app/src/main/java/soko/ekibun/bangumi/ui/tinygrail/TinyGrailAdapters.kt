@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
@@ -62,7 +63,9 @@ sealed class TinyGrailRow {
         val extraText: String = "",
         val actionLabel: String = "",
         val onAction: (() -> Unit)? = null,
-        val onClick: (() -> Unit)? = null
+        val onClick: (() -> Unit)? = null,
+        val characterIds: List<Int> = emptyList(),
+        val onCharacterIdClick: ((Int) -> Unit)? = null
     ) : TinyGrailRow()
 
     data class MessageRow(
@@ -340,7 +343,34 @@ class TinyGrailListAdapter(
             } else {
                 actionTv.visibility = View.GONE
             }
-            itemView.setOnClickListener { row.onClick?.invoke() }
+            when {
+                row.onClick != null -> {
+                    itemView.isClickable = true
+                    itemView.setOnClickListener { row.onClick.invoke() }
+                }
+                row.characterIds.size == 1 && row.onCharacterIdClick != null -> {
+                    itemView.isClickable = true
+                    itemView.setOnClickListener { row.onCharacterIdClick.invoke(row.characterIds[0]) }
+                }
+                row.characterIds.size > 1 && row.onCharacterIdClick != null -> {
+                    itemView.isClickable = true
+                    itemView.setOnClickListener {
+                        val labels = row.characterIds.map { "角色 #$it" }.toTypedArray()
+                        AlertDialog.Builder(itemView.context)
+                            .setTitle("选择要查看的角色")
+                            .setItems(labels) { _, which ->
+                                row.characterIds.getOrNull(which)?.let { cid ->
+                                    row.onCharacterIdClick.invoke(cid)
+                                }
+                            }
+                            .show()
+                    }
+                }
+                else -> {
+                    itemView.setOnClickListener(null)
+                    itemView.isClickable = false
+                }
+            }
         }
     }
 
@@ -420,15 +450,22 @@ class TinyGrailListAdapter(
         fun balanceLogToRow(log: TinyGrailBalanceLog, onCharacterIdClick: ((Int) -> Unit)? = null): TinyGrailRow.LogRow {
             val positive = log.change >= 0
             val prefix = if (positive) "+" else ""
+            val charaIds = TinyGrailFormat.extractCharacterIds(log.description)
+            val extra = buildString {
+                append("余额 ${TinyGrailFormat.formatCurrency(log.balance)}")
+                if (log.amount != 0) {
+                    val amtPrefix = if (log.amount > 0) "+" else ""
+                    append(" · $amtPrefix${log.amount}股")
+                }
+            }
             return TinyGrailRow.LogRow(
                 title = log.description.ifEmpty { "资金变动 #${log.id}" },
                 subtitle = TinyGrailFormat.formatShortTime(log.logTime),
                 valueText = "$prefix${TinyGrailFormat.formatCurrency(log.change, abbreviate = false)}",
                 valueColor = if (positive) COLOR_RISE else COLOR_FALL,
-                extraText = "余额 ${TinyGrailFormat.formatCurrency(log.balance)}",
-                onClick = if (log.relatedId > 0 && onCharacterIdClick != null) {
-                    { onCharacterIdClick(log.relatedId) }
-                } else null
+                extraText = extra,
+                characterIds = charaIds,
+                onCharacterIdClick = onCharacterIdClick
             )
         }
 

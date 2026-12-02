@@ -60,6 +60,7 @@ class TinyGrailUserPanelView(
     private var currentPage = 1
     private var totalPages = 1
     private var userAssets: TinyGrailUserAssets? = null
+    private var lastLoadedUsername: String = ""
     private val loadedRows = ArrayList<TinyGrailRow>()
 
     val rootView: LinearLayout
@@ -199,6 +200,13 @@ class TinyGrailUserPanelView(
         }
     }
 
+    fun reloadIfUsernameChanged(username: String) {
+        val clean = username.trim()
+        if (clean.isNotEmpty() && !clean.equals(lastLoadedUsername, ignoreCase = true)) {
+            reload(refreshAssets = false)
+        }
+    }
+
     fun reload(refreshAssets: Boolean = true) {
         val username = usernameProvider().trim()
         if (username.isEmpty() && !includeSelfPrivateTabs) {
@@ -240,6 +248,7 @@ class TinyGrailUserPanelView(
 
     private fun loadCategoryPage(page: Int, append: Boolean) {
         val username = usernameProvider().trim().ifEmpty { userAssets?.name.orEmpty() }
+        if (username.isNotEmpty()) lastLoadedUsername = username
         swipeLayout.isRefreshing = true
         activity.subscribe(
             key = "tg_user_cat_${username}_$selectedCategory",

@@ -22,7 +22,7 @@
                 android:id="@+id/topic_tinygrail_container"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:background="?android:colorBackground"
+                android:background="@drawable/bg_round_dialog"
                 android:visibility="gone"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintLeft_toLeftOf="parent"

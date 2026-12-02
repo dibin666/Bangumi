@@ -70,9 +70,11 @@ class TopicActivity : BaseActivity(R.layout.activity_topic) {
         val topic = topicPresenter.topic
         if (topic.model != "crt" || topic.id <= 0 || !TinyGrailManager.isEnabled()) {
             topic_tinygrail_container?.visibility = View.GONE
+            topicPresenter.topicView.setRoundTopCorners(true)
             return
         }
         topic_tinygrail_container?.visibility = View.VISIBLE
+        topicPresenter.topicView.setRoundTopCorners(false)
         val helper = tinyGrailCard ?: TinyGrailCharacterCardHelper.inflate(
             activity = this,
             parent = topic_tinygrail_container,

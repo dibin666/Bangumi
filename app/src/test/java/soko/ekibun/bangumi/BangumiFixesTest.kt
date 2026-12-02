@@ -1003,8 +1003,51 @@ class BangumiFixesTest {
             soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("//lain.bgm.tv/pic/crt/g/1.jpg")
         )
         assertEquals(
-            "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/cover/abc.jpg",
+            "https://tinygrail.mange.cn/cover/abc.jpg!w150",
             soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("cover/abc.jpg")
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/cover/abc.jpg!w150",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("/cover/abc.jpg")
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/cover/a0c3.jpg!w150",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeCoverUrl(
+                "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/cover/a0c3.jpg",
+                large = false
+            )
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/cover/a0c3.jpg!w480",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeCoverUrl(
+                "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/cover/a0c3.jpg",
+                large = true
+            )
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/cover/a0c3.jpg!w150",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl(
+                "https://tinygrail.mange.cn/cover/a0c3.jpg!w150"
+            )
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/cover/anim.gif",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeCoverUrl(
+                "https://tinygrail.oss-cn-hangzhou.aliyuncs.com/cover/anim.gif!w150",
+                large = true
+            )
+        )
+        assertEquals(
+            "https://tinygrail.mange.cn/avatar/u1.jpg!w120",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeImageUrl("/avatar/u1.jpg")
+        )
+        assertEquals(
+            "https://lain.bgm.tv/pic/crt/l/1.jpg",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeCoverUrl("//lain.bgm.tv/pic/crt/m/1.jpg", large = true)
+        )
+        assertEquals(
+            "https://lain.bgm.tv/pic/crt/m/1.jpg",
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.normalizeCoverUrl("//lain.bgm.tv/pic/crt/g/1.jpg", large = false)
         )
         assertEquals("+12.50%", soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.formatFluctuation(0.125))
         assertEquals("₵1.57亿", soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.formatCurrency(157313248.7, true))
@@ -1025,6 +1068,41 @@ class BangumiFixesTest {
         assertTrue(ico.isIco)
         assertEquals(221117, ico.realCharacterId)
         assertEquals(33078, ico.icoId)
+
+        // BalanceLog character ID extraction must parse #id from Description, never RelatedId
+        assertEquals(
+            listOf(29621),
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.extractCharacterIds("买入 #29621 花咲蕾 1股")
+        )
+        assertEquals(
+            listOf(29621, 29622),
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.extractCharacterIds("连接圣殿 #29621 与 #29622（#29621）")
+        )
+        assertEquals(
+            emptyList<Int>(),
+            soko.ekibun.bangumi.api.tinygrail.TinyGrailFormat.extractCharacterIds("每周分红")
+        )
+        val logWithWrongRelatedId = soko.ekibun.bangumi.api.tinygrail.TinyGrailBalanceLog(
+            id = 999,
+            change = -80.0,
+            balance = 1000.0,
+            amount = 1,
+            description = "买入 #29621 花咲蕾",
+            relatedId = 16 // e.g. userId that happens to be another character id
+        )
+        val logRow = soko.ekibun.bangumi.ui.tinygrail.TinyGrailListAdapter.balanceLogToRow(logWithWrongRelatedId)
+        assertEquals(listOf(29621), logRow.characterIds)
+        assertTrue(logRow.extraText.contains("+1股"))
+
+        val bonusLog = soko.ekibun.bangumi.api.tinygrail.TinyGrailBalanceLog(
+            id = 1000,
+            change = 1000.0,
+            balance = 2000.0,
+            description = "每日签到奖励",
+            relatedId = 16
+        )
+        val bonusRow = soko.ekibun.bangumi.ui.tinygrail.TinyGrailListAdapter.balanceLogToRow(bonusLog)
+        assertTrue(bonusRow.characterIds.isEmpty())
     }
 
     @Test

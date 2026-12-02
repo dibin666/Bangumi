@@ -42,6 +42,14 @@ class TopicView(private val context: TopicActivity) {
     private val collapsibleAppBarHelper = CollapsibleAppBarHelper(context.app_bar as AppBarLayout)
 
     val adapter by lazy { PostAdapter() }
+    val roundBackgroundDecoration = RoundBackgroundDecoration()
+
+    fun setRoundTopCorners(enabled: Boolean) {
+        if (roundBackgroundDecoration.useRoundCorners != enabled) {
+            roundBackgroundDecoration.useRoundCorners = enabled
+            context.item_list?.invalidate()
+        }
+    }
 
     private val scroll2Top = {
         if (context.item_list.canScrollVertically(-1) || collapsibleAppBarHelper.appBarOffset != 0) {
@@ -93,7 +101,7 @@ class TopicView(private val context: TopicActivity) {
             -collapsibleAppBarHelper.appBarOffset
         }
 
-        context.item_list.addItemDecoration(RoundBackgroundDecoration())
+        context.item_list.addItemDecoration(roundBackgroundDecoration)
 
         context.item_list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {

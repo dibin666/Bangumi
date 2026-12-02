@@ -327,7 +327,9 @@ class ActivityLaunchTest {
         )
         org.junit.Assert.assertFalse(rakuen.shouldInterceptBack())
         org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.group_target_picker).visibility)
-        org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.input_target_autocomplete).visibility)
+        val autoInput = rakuen.findViewById<soko.ekibun.bangumi.ui.view.InstantAutoCompleteTextView>(R.id.input_target_autocomplete)
+        org.junit.Assert.assertEquals(View.VISIBLE, autoInput.visibility)
+        org.junit.Assert.assertTrue("Empty input must still satisfy enoughToFilter so dropdown never flashes shut", autoInput.enoughToFilter())
         org.junit.Assert.assertEquals(View.VISIBLE, rakuen.findViewById<View>(R.id.btn_target_dropdown).visibility)
 
         val group = launchAndLayout(
@@ -421,6 +423,10 @@ class ActivityLaunchTest {
             )
         )
         org.junit.Assert.assertEquals(View.VISIBLE, topicCrtOn.findViewById<View>(R.id.topic_tinygrail_container).visibility)
+        org.junit.Assert.assertFalse(
+            "Topic list must disable top round corners when TinyGrail card is visible on top",
+            topicCrtOn.topicPresenter.topicView.roundBackgroundDecoration.useRoundCorners
+        )
 
         // Settings pref_tinygrail sub-screen
         val tgPrefIntent = Intent(ctx, SettingsActivity::class.java).apply {
@@ -456,6 +462,10 @@ class ActivityLaunchTest {
             )
         )
         org.junit.Assert.assertEquals(View.GONE, topicCrtOff.findViewById<View>(R.id.topic_tinygrail_container).visibility)
+        org.junit.Assert.assertTrue(
+            "Topic list must keep top round corners when TinyGrail card is hidden",
+            topicCrtOff.topicPresenter.topicView.roundBackgroundDecoration.useRoundCorners
+        )
     }
 
     @Test

@@ -266,8 +266,8 @@ class TinyGrailActivity : BaseFragmentActivity(R.layout.activity_tinygrail) {
                 currentAssets = res.data
                 updateUserCardState(unauthorized = false)
                 checkHolidayBonus()
-                // 若「我的」Tab 尚未确定用户名，同步刷新一次
-                myPanelView?.reload(refreshAssets = false)
+                // 仅在「我的」Tab 尚未按当前用户名加载时补刷一次，避免取消正在进行的同用户请求
+                myPanelView?.reloadIfUsernameChanged(res.data.name)
             } else {
                 currentAssets = null
                 updateUserCardState(

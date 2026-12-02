@@ -94,18 +94,20 @@
                         android:textSize="@dimen/textSizeSmall"/>
 
                 <LinearLayout
+                        android:id="@+id/layout_target_input_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                    <AutoCompleteTextView
+                    <soko.ekibun.bangumi.ui.view.InstantAutoCompleteTextView
                             android:id="@+id/input_target_autocomplete"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:completionThreshold="1"
-                            android:dropDownHeight="280dp"
+                            android:dropDownAnchor="@id/layout_target_input_row"
+                            android:dropDownHeight="wrap_content"
                             android:dropDownWidth="match_parent"
                             android:hint="@string/new_topic_target_group_autocomplete_hint"
                             android:imeOptions="actionNext"
